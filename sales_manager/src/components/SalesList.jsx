@@ -4,6 +4,16 @@ import * as XLSX from "xlsx";
 import { SALES_MANAGER_API } from "../config/integration.js";
 import LogoLoader, { InlineLogoLoader } from "./LogoLoader";
 import { Pagination } from "./ui/Pagination";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
 
 const SALES_API = `${SALES_MANAGER_API.BASE_URL}/api/sales`;
 const PAGE_SIZES = [25, 50, 100, 200];
@@ -65,6 +75,11 @@ const SalesList = ({ onEditSale }) => {
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [exporting, setExporting] = useState(false);
+
+  // Delete confirmation: the sale waiting for confirmation (null = dialog closed)
+  const [saleToDelete, setSaleToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
 
   const tableTopRef = useRef(null);
 
@@ -232,31 +247,50 @@ const SalesList = ({ onEditSale }) => {
     setReloadKey((key) => key + 1);
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(t("sales.confirmDelete"))) {
-      try {
-        const response = await fetch(`${SALES_API}/${id}`, {
-          method: "DELETE",
-        });
+  const openDeleteDialog = (sale) => {
+    setDeleteFailed(false);
+    setSaleToDelete(sale);
+  };
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
+  const closeDeleteDialog = () => {
+    if (deleting) return;
+    setSaleToDelete(null);
+    setDeleteFailed(false);
+  };
 
-        // Reload the page from the server so the totals stay right
-        if (data?.items?.length === 1 && page > 1) {
-          setPage((current) => current - 1);
-        } else {
-          setReloadKey((key) => key + 1);
-        }
-        // Month counts changed too (quiet refresh, the picked month stays)
-        loadMonths().catch((error) =>
-          console.error("Error refreshing sales months:", error),
-        );
-      } catch (error) {
-        console.error("Error deleting sale:", error);
-        alert(t("common.saleDeleteError"));
+  // Confirmation dialog "Supprimer": the sale is removed only after the server answered ok.
+  // event.preventDefault() keeps the Radix action from closing the dialog while the request runs.
+  const confirmDelete = async (event) => {
+    event?.preventDefault();
+    if (!saleToDelete || deleting) return;
+
+    setDeleting(true);
+    setDeleteFailed(false);
+    try {
+      const response = await fetch(`${SALES_API}/${saleToDelete.id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
+
+      setSaleToDelete(null);
+      // Reload the page from the server so the totals stay right
+      if (data?.items?.length === 1 && page > 1) {
+        setPage((current) => current - 1);
+      } else {
+        setReloadKey((key) => key + 1);
+      }
+      // Month counts changed too (quiet refresh, the picked month stays)
+      loadMonths().catch((error) =>
+        console.error("Error refreshing sales months:", error),
+      );
+    } catch (error) {
+      console.error("Error deleting sale:", error);
+      setDeleteFailed(true);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -598,9 +632,11 @@ const SalesList = ({ onEditSale }) => {
                           </svg>
                         </button>
                         <button
-                          onClick={() => handleDelete(sale.id)}
+                          type="button"
+                          onClick={() => openDeleteDialog(sale)}
                           className="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
                           title={t("tooltips.delete")}
+                          aria-label={t("tooltips.delete")}
                         >
                           <svg
                             className="w-4 h-4"
@@ -652,6 +688,74 @@ const SalesList = ({ onEditSale }) => {
           onPageChange={handlePageChange}
         />
       </div>
+
+      {/* Delete confirmation dialog (replaces the browser prompt) */}
+      <AlertDialog
+        open={saleToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDeleteDialog();
+        }}
+      >
+        <AlertDialogContent className="max-w-md gap-5 rounded-xl border-gray-200 bg-white p-6 text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+          <AlertDialogHeader className="gap-2 text-start">
+            <AlertDialogTitle className="flex items-center gap-3 text-lg font-semibold text-gray-900 dark:text-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                  />
+                </svg>
+              </span>
+              {t("sales.confirmDelete")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-gray-600 dark:text-gray-300">
+              {t("sales.deleteMessage")}
+              {saleToDelete?.productName && (
+                <span className="mt-1 block font-medium text-gray-900 dark:text-gray-100">
+                  {saleToDelete.productName}
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {deleteFailed && (
+            <p
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300"
+            >
+              {t("common.saleDeleteError")}
+            </p>
+          )}
+
+          <AlertDialogFooter className="gap-2 sm:gap-3 sm:space-x-0">
+            <AlertDialogCancel
+              type="button"
+              onClick={closeDeleteDialog}
+              disabled={deleting}
+              className="mt-0 border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+            >
+              {t("sales.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              type="button"
+              onClick={confirmDelete}
+              disabled={deleting}
+              className="bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {deleting ? t("common.loading") : t("sales.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
