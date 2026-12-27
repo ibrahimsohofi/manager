@@ -22,9 +22,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "cd launcher && LAUNCHER_START_APPS=0 bun run dev -- --port 5173",
+    "dev": "cd products_manager && PORT=5000 bun run dev",
+    "dev:launcher": "cd launcher && LAUNCHER_START_APPS=0 bun run dev -- --port 5173",
     "dev:all": "cd launcher && bun run dev",
-    "dev:launcher": "cd launcher && bun run dev:solo",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

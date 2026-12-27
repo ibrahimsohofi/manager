@@ -125,14 +125,15 @@ Then edit each file with your MySQL credentials.
 
 ```bash
 bun run dev:all      # launcher + products + sales + finance
-bun run dev          # launcher only (no MySQL needed)
+bun run dev          # products_manager app + API (the Same preview)
 ```
 
 Then open the launcher at **http://localhost:5170** and pick an app (click or press `1` / `2` / `3`).
 
-> In the Same sandbox the root `bun run dev` starts the launcher alone on port 5173
-> (the port the preview forwards) with `LAUNCHER_START_APPS=0`, because the sandbox has
-> no MySQL server. Run `bun run dev:all` on a machine with MySQL to start the three apps.
+> In the Same sandbox the root `bun run dev` starts `products_manager` (Vite on port 5173,
+> API on port 5000) so the preview shows the product dashboard. It expects MySQL on
+> `localhost:3306` with the `products_manager` database imported.
+> Run `bun run dev:all` on a machine with MySQL to start the launcher and the three apps.
 
 Or start a single app:
 
@@ -240,9 +241,9 @@ Run from the repository root:
 
 | Script | Description |
 | --- | --- |
+| `bun run dev` | Start `products_manager` (page on :5173 + API on :5000), the Same preview |
 | `bun run dev:all` | Start the launcher; it starts all applications too |
-| `bun run dev:launcher` | Start only the launcher (:5170), without the applications |
-| `bun run dev` | Same as `dev:launcher`, bound to :5173 for the Same preview |
+| `bun run dev:launcher` | Start only the launcher (no apps), on :5173 in the sandbox |
 
 Run inside `products_manager/` or `sales_manager/`:
 

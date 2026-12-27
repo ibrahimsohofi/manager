@@ -367,13 +367,30 @@ function SearchDropdown({
     return { color: "text-emerald-500", label: t("status.inStock") };
   };
 
-  const highlightText = (text: string, searchTerm: string) => {
-    if (!searchTerm) return text;
-    const parts = text.split(new RegExp(`(${searchTerm})`, 'gi'));
-    return parts.map((part, i) =>
-      part.toLowerCase() === searchTerm.toLowerCase() ?
-        <mark key={`highlight-${i}-${part}`} className="bg-blue-200 dark:bg-blue-800">{part}</mark> : part
-    );
+  // Search text is user input: every regex metacharacter must be escaped, otherwise a term like
+  // "RALLONGE (2P" throws "Invalid regular expression" while typing / deleting letters.
+  const highlightText = (text: string, rawSearchTerm: string) => {
+    const terms = rawSearchTerm.trim().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return text;
+    // Longest first, so "10" does not split "100" before it can match as a whole
+    const pattern = [...terms]
+      .sort((a, b) => b.length - a.length)
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("|");
+    const regex = new RegExp(`(${pattern})`, 'gi');
+    const matchedTerms = new Set(terms.map((term) => term.toLowerCase()));
+    const occurrences = new Map<string, number>();
+    return text.split(regex).map((part) => {
+      const normalized = part.toLowerCase();
+      if (!part || !matchedTerms.has(normalized)) return part;
+      const occurrence = (occurrences.get(normalized) ?? 0) + 1;
+      occurrences.set(normalized, occurrence);
+      return (
+        <mark key={`highlight-${normalized}-${occurrence}`} className="bg-blue-200 dark:bg-blue-800">
+          {part}
+        </mark>
+      );
+    });
   };
 
   const containerWidth = containerRef?.offsetWidth || 320;
