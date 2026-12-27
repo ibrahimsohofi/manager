@@ -7,6 +7,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+
 node_modules
 dist
 dist-ssr
@@ -23,11 +24,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Same: private files live in the sandbox snapshot, never in git
-.env*
+# Environment files (local secrets) - copy the .env.example templates instead
+.env
+.env.*
 !.env.example
-*.zip
-.same/private/
-
-# TypeScript incremental build info
-*.tsbuildinfo
