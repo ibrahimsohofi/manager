@@ -311,17 +311,19 @@ export const buildInvoiceHtml = (invoice, opts) => {
     color: ${INVOICE_NAVY}; word-break: break-word;
   }
   .sub { margin-top: 1.4mm; font-size: 9.5pt; color: #626b7a; }
-  .ref {
+  /* Number + date card. Named "docref" (not "ref": the items table uses .ref for the product ID
+     cell, and a bare .ref rule would give that cell this border and flex display). */
+  .docref {
     display: flex; flex-shrink: 0; overflow: hidden;
     border: 0.3mm solid #d3d8e0; border-radius: 1.8mm;
   }
   .ref-cell { padding: 2.8mm 4.6mm 3mm; }
   .ref-cell + .ref-cell { border-inline-start: 0.3mm solid #d3d8e0; }
   .ref-number { background: #f3f5f8; }
-  .ref dt {
+  .docref dt {
     font-size: 7pt; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #626b7a;
   }
-  .ref dd {
+  .docref dd {
     margin-top: 0.8mm; font-size: 12pt; font-weight: 800; line-height: 1.15;
     color: ${INVOICE_NAVY}; white-space: nowrap;
   }
@@ -409,7 +411,7 @@ export const buildInvoiceHtml = (invoice, opts) => {
         ${storeSubtitle ? `<div class="sub">${isolate(storeSubtitle)}</div>` : ""}
       </div>
     </div>
-    <dl class="ref">
+    <dl class="docref">
       <div class="ref-cell ref-number">
         <dt>${escapeHtml(labels.number)}</dt>
         <dd><bdi dir="ltr">${escapeHtml(invoice.invoice_number)}</bdi></dd>
