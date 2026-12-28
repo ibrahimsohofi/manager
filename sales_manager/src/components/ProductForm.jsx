@@ -7,12 +7,12 @@ const ProductForm = ({ product, onSave, onCancel, suppliers, categories }) => {
   const [formData, setFormData] = useState({
     name: "",
     description: "",
-    category: "",
+    category_id: "",
     purchase_price: "",
     selling_price: "",
-    stock_quantity: "",
+    remaining_stock: "",
     min_stock_level: "",
-    supplier_id: "",
+    supplier: "",
     image_url: "",
     sku: "",
     barcode: "",
@@ -23,12 +23,12 @@ const ProductForm = ({ product, onSave, onCancel, suppliers, categories }) => {
       setFormData({
         name: product.name || "",
         description: product.description || "",
-        category: product.category || "",
-        purchase_price: product.purchase_price || "",
-        selling_price: product.selling_price || "",
-        stock_quantity: product.stock_quantity || "",
-        min_stock_level: product.min_stock_level || "",
-        supplier_id: product.supplier_id || "",
+        category_id: product.category_id ?? "",
+        purchase_price: product.purchase_price ?? "",
+        selling_price: product.selling_price ?? "",
+        remaining_stock: product.remaining_stock ?? product.stock_quantity ?? "",
+        min_stock_level: product.min_stock_level ?? "",
+        supplier: product.supplier || "",
         image_url: product.image_url || "",
         sku: product.sku || "",
         barcode: product.barcode || "",
@@ -62,12 +62,12 @@ const ProductForm = ({ product, onSave, onCancel, suppliers, categories }) => {
     setFormData({
       name: "",
       description: "",
-      category: "",
+      category_id: "",
       purchase_price: "",
       selling_price: "",
-      stock_quantity: "",
+      remaining_stock: "",
       min_stock_level: "",
-      supplier_id: "",
+      supplier: "",
       image_url: "",
       sku: "",
       barcode: "",
@@ -128,14 +128,14 @@ const ProductForm = ({ product, onSave, onCancel, suppliers, categories }) => {
                 {t("inventory.category")}
               </label>
               <select
-                name="category"
-                value={formData.category}
+                name="category_id"
+                value={formData.category_id}
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
               >
                 <option value="">{t("inventory.categoryPlaceholder")}</option>
                 {categories?.map((cat) => (
-                  <option key={cat.id || cat.category} value={cat.category}>
+                  <option key={cat.id} value={cat.id}>
                     {cat.name || cat.category}
                   </option>
                 ))}
@@ -147,14 +147,19 @@ const ProductForm = ({ product, onSave, onCancel, suppliers, categories }) => {
                 {t("inventory.supplier")}
               </label>
               <select
-                name="supplier_id"
-                value={formData.supplier_id}
+                name="supplier"
+                value={formData.supplier}
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
               >
                 <option value="">{t("inventory.supplierPlaceholder")}</option>
+                {/* Keep a supplier that was saved before it was renamed or removed from the list */}
+                {formData.supplier &&
+                  !suppliers?.some((supplier) => supplier.name === formData.supplier) && (
+                    <option value={formData.supplier}>{formData.supplier}</option>
+                  )}
                 {suppliers?.map((supplier) => (
-                  <option key={supplier.id} value={supplier.id}>
+                  <option key={supplier.id ?? supplier.name} value={supplier.name}>
                     {supplier.name}
                   </option>
                 ))}
@@ -227,8 +232,8 @@ const ProductForm = ({ product, onSave, onCancel, suppliers, categories }) => {
               </label>
               <input
                 type="number"
-                name="stock_quantity"
-                value={formData.stock_quantity}
+                name="remaining_stock"
+                value={formData.remaining_stock}
                 onChange={handleChange}
                 placeholder={t("inventory.quantityPlaceholder")}
                 min="0"

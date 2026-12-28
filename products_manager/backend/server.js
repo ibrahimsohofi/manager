@@ -332,6 +332,22 @@ const dbQuery = {
     }
 };
 
+// Sanitise the values sent by the inventory form (strings, empty inputs): optional text
+// columns must become NULL instead of '' and numbers must fall back to a safe default.
+const cleanText = (value) => {
+    if (value === undefined || value === null) return null;
+    const trimmed = String(value).trim();
+    return trimmed === "" ? null : trimmed;
+};
+const cleanInt = (value, fallback = null) => {
+    const parsed = Number.parseInt(value, 10);
+    return Number.isSafeInteger(parsed) ? parsed : fallback;
+};
+const cleanNumber = (value, fallback = 0) => {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+};
+
 // Ensure uploads directory exists
 async function ensureUploadsDir() {
     try {
@@ -597,21 +613,32 @@ app.post("/api/products", async (req, res) => {
             selling_price,
             remaining_stock,
             min_stock_level,
-            image_url
+            image_url,
+            supplier,
+            sku,
+            barcode
         } = req.body;
 
+        const nextName = cleanText(name);
+        if (!nextName) {
+            return res.status(400).json({success: false, error: "Product name is required"});
+        }
+
         const result = await dbQuery.execute(`
-      INSERT INTO products (name, description, category_id, purchase_price, selling_price, remaining_stock, min_stock_level, image_url)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO products (name, description, category_id, purchase_price, selling_price, remaining_stock, min_stock_level, image_url, supplier, sku, barcode)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
-            name,
-            description,
-            category_id,
-            purchase_price,
-            selling_price,
-            remaining_stock,
-            min_stock_level || 10,
-            image_url || null,
+            nextName,
+            description ?? null,
+            cleanInt(category_id),
+            cleanNumber(purchase_price),
+            cleanNumber(selling_price),
+            cleanInt(remaining_stock, 0),
+            cleanInt(min_stock_level, 10),
+            cleanText(image_url),
+            cleanText(supplier),
+            cleanText(sku),
+            cleanText(barcode),
         ]);
 
         const insertId = result.insertId;
@@ -619,9 +646,9 @@ app.post("/api/products", async (req, res) => {
         // Initial stock counts as money spent (frozen at today's purchase price)
         await recordStockPurchase({
             productId: insertId,
-            productName: name,
-            quantity: remaining_stock,
-            unitCost: purchase_price,
+            productName: nextName,
+            quantity: cleanInt(remaining_stock, 0),
+            unitCost: cleanNumber(purchase_price),
             source: 'initial'
         });
 
@@ -631,11 +658,14 @@ app.post("/api/products", async (req, res) => {
     }
 });
 
-// Update product
-app.put("/api/products", async (req, res) => {
+// Update product. Registered on PUT /api/products (id in the body, used by products_manager)
+// and PUT /api/products/:id (the inventory page in sales_manager).
+// `supplier` is the supplier name from the suppliers page (sales_manager), stored in the
+// products.supplier text column; the product row returned by GET includes it as `supplier`.
+const updateProduct = async (req, res) => {
     try {
+        const id = req.params.id ?? req.body.id;
         const {
-            id,
             name,
             description,
             category_id,
@@ -644,84 +674,102 @@ app.put("/api/products", async (req, res) => {
             remaining_stock,
             min_stock_level,
             image_url,
+            supplier,
+            sku,
+            barcode,
             previous_remaining_stock
         } = req.body;
 
-        // Get current product prices + stock before updating
-        const currentProduct = await dbQuery.execute(
-            "SELECT purchase_price, selling_price, remaining_stock FROM products WHERE id = ?",
-            [id]
-        );
-
-        if (currentProduct.length > 0) {
-            const oldPurchasePrice = parseFloat(currentProduct[0].purchase_price);
-            const oldSellingPrice = parseFloat(currentProduct[0].selling_price);
-            const newPurchasePrice = parseFloat(purchase_price);
-            const newSellingPrice = parseFloat(selling_price);
-
-            // Log purchase price change if different
-            if (oldPurchasePrice !== newPurchasePrice) {
-                await dbQuery.execute(
-                    `INSERT INTO price_history (product_id, price_type, old_price, new_price, changed_by, notes)
-                     VALUES (?, 'purchase', ?, ?, 'system', ?)`,
-                    [id, oldPurchasePrice, newPurchasePrice, `Purchase price changed from ${oldPurchasePrice} to ${newPurchasePrice}`]
-                );
-            }
-
-            // Log selling price change if different
-            if (oldSellingPrice !== newSellingPrice) {
-                await dbQuery.execute(
-                    `INSERT INTO price_history (product_id, price_type, old_price, new_price, changed_by, notes)
-                     VALUES (?, 'selling', ?, ?, 'system', ?)`,
-                    [id, oldSellingPrice, newSellingPrice, `Selling price changed from ${oldSellingPrice} to ${newSellingPrice}`]
-                );
-            }
+        // Current row: prices + stock for the price history, and the fallback for every
+        // field the client did not send (partial updates keep the existing value).
+        const currentRows = await dbQuery.execute("SELECT * FROM products WHERE id = ?", [id]);
+        const current = Array.isArray(currentRows) ? currentRows[0] : null;
+        if (!current) {
+            return res.status(404).json({success: false, error: "Product not found"});
         }
 
-        const updateQuery = `UPDATE products SET name = ?, description = ?, category_id = ?, purchase_price = ?, selling_price = ?, remaining_stock = ?, min_stock_level = ?, image_url = ? WHERE id = ?`;
+        const oldPurchasePrice = cleanNumber(current.purchase_price);
+        const oldSellingPrice = cleanNumber(current.selling_price);
+
+        const nextName = name !== undefined ? cleanText(name) : current.name;
+        if (!nextName) {
+            return res.status(400).json({success: false, error: "Product name is required"});
+        }
+        const nextDescription = description !== undefined ? description : current.description;
+        const nextCategoryId = category_id !== undefined ? cleanInt(category_id) : current.category_id;
+        const nextPurchasePrice = purchase_price !== undefined ? cleanNumber(purchase_price, oldPurchasePrice) : oldPurchasePrice;
+        const nextSellingPrice = selling_price !== undefined ? cleanNumber(selling_price, oldSellingPrice) : oldSellingPrice;
+        const nextRemainingStock = remaining_stock !== undefined ? cleanInt(remaining_stock, 0) : cleanInt(current.remaining_stock, 0);
+        const nextMinStock = min_stock_level !== undefined ? cleanInt(min_stock_level, cleanInt(current.min_stock_level, 10)) : cleanInt(current.min_stock_level, 10);
+        const nextImageUrl = image_url !== undefined ? cleanText(image_url) : current.image_url;
+        const nextSupplier = supplier !== undefined ? cleanText(supplier) : current.supplier;
+        const nextSku = sku !== undefined ? cleanText(sku) : current.sku;
+        const nextBarcode = barcode !== undefined ? cleanText(barcode) : current.barcode;
+
+        // Log purchase price change if different
+        if (oldPurchasePrice !== nextPurchasePrice) {
+            await dbQuery.execute(
+                `INSERT INTO price_history (product_id, price_type, old_price, new_price, changed_by, notes)
+                 VALUES (?, 'purchase', ?, ?, 'system', ?)`,
+                [id, oldPurchasePrice, nextPurchasePrice, `Purchase price changed from ${oldPurchasePrice} to ${nextPurchasePrice}`]
+            );
+        }
+
+        // Log selling price change if different
+        if (oldSellingPrice !== nextSellingPrice) {
+            await dbQuery.execute(
+                `INSERT INTO price_history (product_id, price_type, old_price, new_price, changed_by, notes)
+                 VALUES (?, 'selling', ?, ?, 'system', ?)`,
+                [id, oldSellingPrice, nextSellingPrice, `Selling price changed from ${oldSellingPrice} to ${nextSellingPrice}`]
+            );
+        }
+
+        const updateQuery = `UPDATE products SET name = ?, description = ?, category_id = ?, purchase_price = ?, selling_price = ?, remaining_stock = ?, min_stock_level = ?, image_url = ?, supplier = ?, sku = ?, barcode = ? WHERE id = ?`;
 
         await dbQuery.execute(updateQuery, [
-            name,
-            description,
-            category_id,
-            purchase_price,
-            selling_price,
-            remaining_stock,
-            min_stock_level,
-            image_url,
+            nextName,
+            nextDescription,
+            nextCategoryId,
+            nextPurchasePrice,
+            nextSellingPrice,
+            nextRemainingStock,
+            nextMinStock,
+            nextImageUrl,
+            nextSupplier,
+            nextSku,
+            nextBarcode,
             id,
         ]);
 
         // Stock increase = new purchase. Compare with the stock the user saw when the
         // form was opened (previous_remaining_stock), so a sale made meanwhile on
         // another device is not counted as a purchase. Fallback: stock in the DB.
-        if (currentProduct.length > 0) {
-            const formBaseline = Number.parseInt(previous_remaining_stock, 10);
-            const baseline = Number.isSafeInteger(formBaseline)
-                ? formBaseline
-                : Number.parseInt(currentProduct[0].remaining_stock, 10) || 0;
-            const newStock = Number.parseInt(remaining_stock, 10) || 0;
-            if (newStock > baseline) {
-                await recordStockPurchase({
-                    productId: id,
-                    productName: name,
-                    quantity: newStock - baseline,
-                    unitCost: purchase_price,
-                    source: 'restock'
-                });
-            }
+        const formBaseline = Number.parseInt(previous_remaining_stock, 10);
+        const baseline = Number.isSafeInteger(formBaseline)
+            ? formBaseline
+            : cleanInt(current.remaining_stock, 0);
+        if (nextRemainingStock > baseline) {
+            await recordStockPurchase({
+                productId: id,
+                productName: nextName,
+                quantity: nextRemainingStock - baseline,
+                unitCost: nextPurchasePrice,
+                source: 'restock'
+            });
         }
 
-        res.json({success: true});
+        res.json({success: true, product: {id: Number(id), supplier: nextSupplier}});
     } catch (error) {
         res.status(500).json({success: false, error: error.message});
     }
-});
+};
+app.put("/api/products", updateProduct);
+app.put("/api/products/:id", updateProduct);
 
-// Delete product
-app.delete("/api/products", async (req, res) => {
+// Delete product. Registered on DELETE /api/products?id= and DELETE /api/products/:id.
+const deleteProduct = async (req, res) => {
     try {
-        const {id} = req.query;
+        const id = req.params.id ?? req.query.id;
 
         // Get the product to check if it has an image
         const products = await dbQuery.execute("SELECT image_url FROM products WHERE id = ?", [id]);
@@ -741,7 +789,9 @@ app.delete("/api/products", async (req, res) => {
     } catch (error) {
         res.status(500).json({success: false, error: error.message});
     }
-});
+};
+app.delete("/api/products", deleteProduct);
+app.delete("/api/products/:id", deleteProduct);
 
 // Get price history for a product
 app.get("/api/products/:id/price-history", async (req, res) => {

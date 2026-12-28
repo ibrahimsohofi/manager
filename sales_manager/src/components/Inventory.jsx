@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PRODUCTS_MANAGER_API } from "../config/integration.js";
+import { PRODUCTS_MANAGER_API, SALES_MANAGER_API } from "../config/integration.js";
 import LogoLoader from "./LogoLoader";
 import ProductForm from "./ProductForm";
 import PriceHistory from "./PriceHistory";
@@ -135,6 +135,7 @@ const Inventory = () => {
   useEffect(() => {
     fetchStats();
     fetchCategories();
+    fetchSuppliers();
   }, []);
 
   // Refetch products when filters change
@@ -163,6 +164,21 @@ const Inventory = () => {
       }
     } catch (error) {
       console.error("Error fetching categories:", error);
+    }
+  };
+
+  // Suppliers come from the suppliers page (GET /api/suppliers on the sales API): editing a
+  // product picks its supplier name, which is stored in the product's `supplier` column.
+  const fetchSuppliers = async () => {
+    try {
+      const response = await fetch(`${SALES_MANAGER_API.BASE_URL}/api/suppliers?`);
+      if (response.ok) {
+        const data = await response.json();
+        const list = Array.isArray(data) ? data : data?.suppliers;
+        setSuppliers(Array.isArray(list) ? list : []);
+      }
+    } catch (error) {
+      console.error("Error fetching suppliers:", error);
     }
   };
 
@@ -199,10 +215,10 @@ const Inventory = () => {
   };
 
   const getStockStatusColor = (product) => {
-    if (product.stock_quantity <= product.min_stock_level)
+    if (product.remaining_stock <= product.min_stock_level)
       return "text-red-600 bg-red-100";
 
-    if (product.stock_quantity <= product.min_stock_level * 1.5)
+    if (product.remaining_stock <= product.min_stock_level * 1.5)
       return "text-yellow-600 bg-yellow-100";
 
     return "text-green-600 bg-green-100";
@@ -216,12 +232,33 @@ const Inventory = () => {
 
       const method = editingProduct ? "PUT" : "POST";
 
+      // Map the form fields to the products API contract (remaining_stock, category_id,
+      // supplier name + optional sku / barcode). previous_remaining_stock lets the API tell a
+      // restock from a sale made while the form was open.
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        category_id: formData.category_id || null,
+        purchase_price: formData.purchase_price,
+        selling_price: formData.selling_price,
+        remaining_stock: formData.remaining_stock,
+        min_stock_level: formData.min_stock_level || 10,
+        supplier: formData.supplier || null,
+        sku: formData.sku || null,
+        barcode: formData.barcode || null,
+        image_url: formData.image_url || null,
+      };
+      if (editingProduct) {
+        payload.id = editingProduct.id;
+        payload.previous_remaining_stock = editingProduct.remaining_stock;
+      }
+
       const response = await fetch(url, {
         method,
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       if (response.ok) {
@@ -235,11 +272,12 @@ const Inventory = () => {
             : t("inventory.productAdded"),
         );
       } else {
-        throw new Error("Failed to save product");
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error || "Failed to save product");
       }
     } catch (error) {
       console.error("Error saving product:", error);
-      alert("Error saving product");
+      alert(error.message || "Error saving product");
     }
   };
 
@@ -463,14 +501,13 @@ const Inventory = () => {
               Category
             </label>
             <select
-              key={stats.id}
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
             >
               <option value="">{t("inventoryPage.allCategories")}</option>
               {categories.map((category) => (
-                <option key={category.id} value={category.category}>
+                <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
@@ -610,7 +647,7 @@ const Inventory = () => {
                     </div>
                   </td>
                   <td className="px-6 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                    {product.supplier_name || t("inventoryPage.noSupplier")}
+                    {product.supplier_name || product.supplier || t("inventoryPage.noSupplier")}
                   </td>
                   <td className="px-6 py-2 whitespace-nowrap text-right text-sm font-medium">
                     <div className=" flex gap-2 justify-center items-center">
@@ -686,7 +723,7 @@ const Inventory = () => {
           product={editingProduct}
           onSave={handleSaveProduct}
           onCancel={handleCancelForm}
-          suppliers={[]}
+          suppliers={suppliers}
           categories={categories}
         />
       )}
