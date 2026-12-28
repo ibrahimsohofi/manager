@@ -24,9 +24,15 @@ const getBaseUrl = (port) => {
 // finance_manager UI (FINANCE_PLAN.md §1.2) - Port 5175. Opened in its own tab from the nav (PIN-protected there).
 export const FINANCE_APP_URL = (import.meta.env?.VITE_FINANCE_URL || getBaseUrl(5175)).replace(/\/+$/, "");
 
+// Base URL of an API. "same-origin" -> relative URLs ("/api/..."): the Vite dev server proxies the
+// calls to the API ports (see vite.config.js). Used when only the page port is reachable (hosted
+// preview, remote access). Anything else keeps the old behaviour: that URL, or hostname + port.
+const resolveBaseUrl = (envValue, port) =>
+  envValue === "same-origin" ? "" : envValue || getBaseUrl(port);
+
 // Products Manager API (Inventory System) - Port 5000
 export const PRODUCTS_MANAGER_API = {
-  BASE_URL: import.meta.env?.VITE_PRODUCTS_MANAGER_URL || getBaseUrl(5000),
+  BASE_URL: resolveBaseUrl(import.meta.env?.VITE_PRODUCTS_MANAGER_URL, 5000),
   WS_URL: import.meta.env?.VITE_PRODUCTS_MANAGER_WS_URL ||
     `ws://${window.location.hostname === 'localhost' ? 'localhost' : window.location.hostname}:5000`,
 
@@ -59,7 +65,7 @@ export const PRODUCTS_MANAGER_API = {
 
 // Sales Manager API - Port 3001
 export const SALES_MANAGER_API = {
-  BASE_URL: import.meta.env?.VITE_SALES_MANAGER_URL || getBaseUrl(3001),
+  BASE_URL: resolveBaseUrl(import.meta.env?.VITE_SALES_MANAGER_URL, 3001),
 
   // Sales endpoints
   SALES: '/api/sales',

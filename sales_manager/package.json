@@ -10,6 +10,7 @@
     "dev:backend": "cd server && bun run dev",
     "dev:products": "node --watch server.js",
     "dev:fullstack": "concurrently \"bun run dev:backend\" \"bun run dev:products\" \"bun run dev:frontend\" --names \"sales_api,products_api,frontend\" --prefix-colors \"red,yellow,green\"",
+    "dev:preview": "concurrently -k \"PORT=3001 bun run dev:backend\" \"bun run dev:frontend -- --port 5173\" --names \"sales_api,sales_ui\" --prefix-colors \"red,green\"",
     "start": "bun run dev:fullstack",
     "build": "vite build --outDir dist",
     "lint": "bunx biome lint --write",
