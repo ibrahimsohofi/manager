@@ -26,6 +26,7 @@ import { SALES_MANAGER_API } from "../config/integration.js";
 import LogoLoader from "./LogoLoader";
 import InvoiceSettingsDialog from "./InvoiceSettingsDialog.jsx";
 import PhoneActions from "./PhoneActions.jsx";
+import { Amount } from "./StatCard.jsx";
 import { VipBadge, VipSwitch } from "./VipBadge.jsx";
 
 // Ledger stat card tones (theme tokens from index.css).
@@ -85,7 +86,9 @@ const LedgerStat = ({ icon: Icon, label, value, tone = "navy", index = 0 }) => {
         <p className="eyebrow">{label}</p>
         <Icon className={`h-5 w-5 shrink-0 ${style.icon}`} aria-hidden="true" />
       </div>
-      <p className={`figure mt-3 truncate text-2xl font-semibold sm:text-[1.65rem] ${style.value}`}>{value}</p>
+      <p className={`figure mt-3 min-w-0 whitespace-normal text-xl font-semibold leading-tight sm:text-[1.65rem] ${style.value}`}>
+        <Amount value={value} />
+      </p>
     </div>
   );
 };

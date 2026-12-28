@@ -2,6 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SALES_MANAGER_API } from "../config/integration.js";
 import LogoLoader from "./LogoLoader";
+import StatCard from "./StatCard.jsx";
+
+// Value colours of the KPI cards (fixed classes: Tailwind does not build `text-${color}-600`).
+const STAT_VALUE_TONE = {
+  blue: "text-blue-600 dark:text-blue-400",
+  green: "text-green-600 dark:text-green-400",
+  purple: "text-purple-600 dark:text-purple-400",
+};
 
 const Reports = () => {
   const { t } = useTranslation();
@@ -150,26 +158,15 @@ const Reports = () => {
     }).format(amount);
   };
 
-  const StatCard = ({ title, value, subtitle, color = "blue" }) => (
-    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
-      <div className="flex items-center">
-        <div className="flex-1">
-          <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-            {title}
-          </p>
-          <p
-            className={`text-3xl font-bold text-${color}-600 dark:text-${color}-400`}
-          >
-            {value}
-          </p>
-          {subtitle && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {subtitle}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+  // Reports KPI card: shared layout (label on top, value on its own line, wraps when long)
+  // plus the small subtitle under the amount.
+  const MetricCard = ({ title, value, subtitle, color = "blue" }) => (
+    <StatCard
+      label={title}
+      value={value}
+      subtitle={subtitle}
+      valueClassName={STAT_VALUE_TONE[color] || STAT_VALUE_TONE.blue}
+    />
   );
 
   if (loading) {
@@ -238,20 +235,20 @@ const Reports = () => {
       </div>
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <StatCard
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
+        <MetricCard
           title={t("reportsPage.totalSalesLabel")}
           value={analytics.totalSales.toLocaleString()}
           subtitle={t("reportsPage.transactionsCount")}
           color="blue"
         />
-        <StatCard
+        <MetricCard
           title={t("reportsPage.totalRevenueLabel")}
           value={formatCurrency(analytics.totalRevenue)}
           subtitle={t("reportsPage.grossSales")}
           color="green"
         />
-        <StatCard
+        <MetricCard
           title={t("reportsPage.averageOrderValue")}
           value={formatCurrency(analytics.averageOrderValue)}
           subtitle={t("reportsPage.perTransaction")}

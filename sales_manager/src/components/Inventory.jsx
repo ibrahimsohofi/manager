@@ -17,6 +17,7 @@ import { PRODUCTS_MANAGER_API, SALES_MANAGER_API } from "../config/integration.j
 import LogoLoader from "./LogoLoader";
 import ProductForm from "./ProductForm";
 import PriceHistory from "./PriceHistory";
+import StatCard from "./StatCard.jsx";
 import { Notice } from "./SupplierLedgerShared.jsx";
 import {
   AlertDialog,
@@ -52,44 +53,6 @@ const parseSearchInput = (input) => {
   }
 
   return { mode: "text", value: trimmed };
-};
-
-// One KPI card of the Stock page. The label sits next to the icon on the first row and the
-// value gets the full width below it, so a long amount ("1 234 567,89 MAD") wraps inside the
-// card instead of overflowing it. The currency is kept whole (never split mid-word) and the
-// break happens between the amount and the currency; the amount itself may only break when
-// even its own figures do not fit.
-const splitCurrency = (value) => {
-  const text = String(value ?? "");
-  const match = text.match(/^(.*\S)[\s\u00A0\u202F\u2009]+(\S+)$/);
-  return match ? { amount: match[1], unit: match[2] } : { amount: text, unit: "" };
-};
-
-const StatCard = ({ icon, tone, label, value }) => {
-  const { amount, unit } = splitCurrency(value);
-  return (
-    <div className="min-w-0 rounded-lg bg-white p-5 shadow-lg dark:bg-gray-800">
-      <div className="flex items-center gap-3">
-        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>
-          {icon}
-        </div>
-        <h3 className="min-w-0 text-sm font-medium leading-snug text-gray-500 dark:text-gray-400">
-          {label}
-        </h3>
-      </div>
-      <p className="mt-3 min-w-0 whitespace-normal text-xl font-bold leading-tight text-gray-900 tabular-nums dark:text-white 2xl:text-2xl">
-        <bdi dir="ltr">
-          <span className="break-words [overflow-wrap:anywhere]">{amount}</span>
-          {unit ? (
-            <>
-              {" "}
-              <span className="whitespace-nowrap">{unit}</span>
-            </>
-          ) : null}
-        </bdi>
-      </p>
-    </div>
-  );
 };
 
 const Inventory = () => {
@@ -401,7 +364,7 @@ const Inventory = () => {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4">
         <StatCard
-          tone="bg-blue-100 dark:bg-blue-900/30"
+          iconWrapClassName="bg-blue-100 dark:bg-blue-900/30"
           label={t("inventoryPage.totalProducts")}
           value={stats.totalProducts || 0}
           icon={
@@ -423,7 +386,7 @@ const Inventory = () => {
         />
 
         <StatCard
-          tone="bg-green-100 dark:bg-green-900/30"
+          iconWrapClassName="bg-green-100 dark:bg-green-900/30"
           label={t("inventoryPage.stockValue")}
           value={formatCurrency(stats.totalStockValue || 0)}
           icon={
@@ -445,7 +408,7 @@ const Inventory = () => {
         />
 
         <StatCard
-          tone="bg-purple-100 dark:bg-purple-900/30"
+          iconWrapClassName="bg-purple-100 dark:bg-purple-900/30"
           label={t("inventoryPage.costValue")}
           value={formatCurrency(stats.stockCostValue || stats.totalCost || 0)}
           icon={
@@ -467,7 +430,7 @@ const Inventory = () => {
         />
 
         <StatCard
-          tone="bg-red-100 dark:bg-red-900/30"
+          iconWrapClassName="bg-red-100 dark:bg-red-900/30"
           label={t("inventoryPage.lowStockItems")}
           value={stats.lowStockCount || 0}
           icon={
