@@ -591,7 +591,7 @@
     "totalProducts": "Total Produits",
     "stockValue": "Valeur du Stock",
     "costValue": "Valeur de Coût",
-    "lowStockItems": "Articles en Rupture",
+    "lowStockItems": "Articles sous le seuil",
     "searchProducts": "Rechercher des Produits",
     "searchPlaceholder": "Rechercher par nom ou @ID...",
     "category": "Catégorie",

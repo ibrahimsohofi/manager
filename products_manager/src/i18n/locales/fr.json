@@ -292,7 +292,7 @@
     "stock": "Stock:",
     "productsOnCurrentPage": "produits sur la page actuelle",
     "stockValueOnCurrentPage": "valeur du stock sur la page actuelle",
-    "lowStockItemsOnCurrentPage": "articles en rupture de stock sur la page actuelle"
+    "lowStockItemsOnCurrentPage": "articles sous le seuil sur la page actuelle"
   },
   "toast": {
     "selectAtLeastOneProduct": "Veuillez sélectionner au moins un produit à exporter",

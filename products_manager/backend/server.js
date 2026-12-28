@@ -907,8 +907,11 @@ app.get("/api/stats", async (req, res) => {
         // Get total stock value for all products
         const [totalValueResult] = await dbQuery.execute("SELECT SUM(selling_price * remaining_stock) as total_value FROM products WHERE selling_price IS NOT NULL AND remaining_stock IS NOT NULL");
 
-        // Get low stock products count
-        const [lowStockResult] = await dbQuery.execute("SELECT COUNT(*) as low_stock_count FROM products WHERE remaining_stock <= 10");
+        // Get low stock products count: per-product threshold (remaining <= min_stock_level), the
+        // same rule as the status badge, the page stat and the /api/integration/low-stock list
+        const [lowStockResult] = await dbQuery.execute(
+            "SELECT COUNT(*) as low_stock_count FROM products WHERE COALESCE(remaining_stock, 0) <= COALESCE(min_stock_level, 0)"
+        );
 
         // Current stock valued at purchase price (changes when stock changes)
         const [stockCostResult] = await dbQuery.execute("SELECT COALESCE(SUM(purchase_price * remaining_stock), 0) AS stock_cost_value FROM products WHERE remaining_stock > 0");

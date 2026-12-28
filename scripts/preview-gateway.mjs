@@ -30,7 +30,7 @@ const APPS = {
     title: "sales_manager",
   },
 };
-const DEFAULT_APP = "sales";
+const DEFAULT_APP = "products";
 const COOKIE = "same_preview_app";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
