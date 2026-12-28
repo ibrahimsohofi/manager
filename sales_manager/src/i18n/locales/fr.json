@@ -8,6 +8,7 @@
     "newSale": "Nouvelle Vente",
     "salesHistory": "Historique Ventes",
     "estimates": "Devis",
+    "invoices": "Factures",
     "inventory": "Stock",
     "customers": "Clients",
     "suppliers": "Fournisseurs",
@@ -1724,6 +1725,58 @@
       "notes": "Notes et conditions",
       "thanks": "Merci pour votre confiance.",
       "signature": "Cachet et signature"
+    }
+  },
+  "invoices": {
+    "eyebrow": "Documents commerciaux",
+    "subtitle": "Établissez une facture prête à imprimer, avec les mentions de « Paramètres facture ».",
+    "new": "Nouvelle facture",
+    "document": "Facture",
+    "issueDate": "Émise le",
+    "customer": "Client",
+    "addProduct": "Ajouter un produit ou service",
+    "searchPlaceholder": "Rechercher par nom, SKU ou code-barres…",
+    "searching": "Recherche…",
+    "noProduct": "Aucun produit trouvé",
+    "table": {
+      "ref": "Réf.",
+      "item": "Désignation",
+      "qty": "Qté",
+      "unitPrice": "Prix unitaire",
+      "total": "Total",
+      "actions": "Actions"
+    },
+    "removeLine": "Retirer la ligne",
+    "empty": "Ajoutez des produits pour commencer la facture.",
+    "summary": "Résumé",
+    "items": "Articles",
+    "total": "Total",
+    "save": "Enregistrer la facture",
+    "update": "Mettre à jour la facture",
+    "saving": "Enregistrement…",
+    "savedNotice": "Facture {{number}} enregistrée.",
+    "print": "Imprimer / PDF",
+    "settingsOffline": "Paramètres facture injoignables : la facture sort avec les mentions par défaut.",
+    "list": {
+      "title": "Factures enregistrées",
+      "search": "N°, client, téléphone ou produit…",
+      "searchLabel": "Rechercher une facture",
+      "clearSearch": "Effacer la recherche",
+      "results": "{{count}} / {{total}}",
+      "empty": "Aucune facture enregistrée.",
+      "noMatch": "Aucune facture ne correspond à « {{query}} ».",
+      "noCustomer": "Client non renseigné",
+      "open": "Ouvrir {{number}} dans l'éditeur",
+      "editing": "En cours",
+      "saved": "Enregistrée le",
+      "print": "Imprimer",
+      "delete": "Supprimer"
+    },
+    "confirmDelete": {
+      "title": "Supprimer la facture {{number}} ?",
+      "text": "Cette action est définitive.",
+      "confirm": "Supprimer",
+      "cancel": "Annuler"
     }
   },
   "contactActions": {

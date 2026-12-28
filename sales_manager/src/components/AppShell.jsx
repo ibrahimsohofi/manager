@@ -7,6 +7,7 @@ import {
   Boxes,
   ChartColumn,
   ExternalLink,
+  FileCheck2,
   FileText,
   LayoutDashboard,
   LayoutGrid,
@@ -46,6 +47,7 @@ const GROUPS = [
       { id: "qr-sale", to: "/qr-sale", icon: ScanLine, label: "nav.qrSale", badge: "cart" },
       { id: "sales-list", to: "/sales-list", icon: ReceiptText, label: "nav.salesHistory" },
       { id: "estimates", to: "/estimates", icon: FileText, label: "nav.estimates" },
+      { id: "invoices", to: "/invoices", icon: FileCheck2, label: "nav.invoices" },
     ],
   },
   {
@@ -73,7 +75,7 @@ const GROUPS = [
   },
 ];
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"];
 const NAV_GROUPS = (() => {
   let n = 0;
   return GROUPS.map((group) => ({

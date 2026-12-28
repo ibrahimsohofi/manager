@@ -16,6 +16,7 @@ import Customers from "./components/Customers.jsx";
 import Dashboard from "./components/Dashboard.jsx";
 import Estimates from "./components/Estimates.jsx";
 import Inventory from "./components/Inventory.jsx";
+import Invoices from "./components/Invoices.jsx";
 import OutOfStock from "./components/OutOfStock.jsx";
 import QrLabels from "./components/QrLabels.jsx";
 import QrSale from "./components/QrSale.jsx";
@@ -97,6 +98,7 @@ function App() {
           element={<SalesList onEditSale={handleEditSale} />}
         />
         <Route path="/estimates" element={<Estimates />} />
+        <Route path="/invoices" element={<Invoices />} />
         <Route path="/qr-sale" element={<QrSale />} />
         <Route path="/qr-labels" element={<QrLabels />} />
         <Route path="/inventory" element={<Inventory />} />
