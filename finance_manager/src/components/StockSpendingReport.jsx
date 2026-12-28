@@ -15,12 +15,12 @@ import { financeApi } from "../lib/api";
 import { formatInt, formatMonth } from "../lib/format";
 import { todayISO } from "../lib/period";
 import { cn } from "../lib/utils";
+import { LogoLoaderPlaceholder } from "./LogoLoader";
 import { Money, Pct } from "./Money";
 import { ErrorState } from "./PageHeader";
 import { StockSpendingMonth } from "./StockSpendingMonth";
 import { Button } from "./ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
-import { Skeleton } from "./ui/segmented";
 
 export const monthKeyOf = (year, month) => `${year}-${String(month).padStart(2, "0")}`;
 
@@ -148,7 +148,9 @@ const SummaryTile = ({ label, children, loading, highlight = false, className })
       {label}
     </p>
     {loading ? (
-      <Skeleton className={cn("mt-2 h-6 w-28", highlight && "bg-primary-foreground/25")} />
+      <div className="mt-2">
+        <LogoLoaderPlaceholder width={96} onDark={highlight} />
+      </div>
     ) : (
       <div className="mt-1 text-lg font-semibold leading-tight">{children}</div>
     )}
@@ -272,28 +274,27 @@ const YearView = ({ report, year, onYear, currentYear, currentMonth, onOpenMonth
                 </tr>
               </thead>
               <tbody>
-                {!stats
-                  ? Array.from({ length: 12 }, (_, index) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
-                      <tr key={`skeleton-${index}`}>
-                        <td colSpan={5}>
-                          <Skeleton className="h-4 w-full" />
-                        </td>
-                      </tr>
-                    ))
-                  : stats.months.map((m) => (
-                      <MonthRow
-                        key={m.month}
-                        row={m}
-                        year={year}
-                        lang={lang}
-                        yearTotal={data.year_total}
-                        max={stats.max}
-                        isCurrent={year === currentYear && m.month === currentMonth}
-                        isFuture={year > currentYear || (year === currentYear && m.month > currentMonth)}
-                        onOpen={onOpenMonth}
-                      />
-                    ))}
+                {!stats ? (
+                  <tr>
+                    <td colSpan={5}>
+                      <LogoLoaderPlaceholder width={150} className="min-h-[14rem]" />
+                    </td>
+                  </tr>
+                ) : (
+                  stats.months.map((m) => (
+                    <MonthRow
+                      key={m.month}
+                      row={m}
+                      year={year}
+                      lang={lang}
+                      yearTotal={data.year_total}
+                      max={stats.max}
+                      isCurrent={year === currentYear && m.month === currentMonth}
+                      isFuture={year > currentYear || (year === currentYear && m.month > currentMonth)}
+                      onOpen={onOpenMonth}
+                    />
+                  ))
+                )}
               </tbody>
               {stats ? (
                 <tfoot>

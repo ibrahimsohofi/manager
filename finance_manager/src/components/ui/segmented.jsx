@@ -48,6 +48,5 @@ export const Segmented = ({ value, onChange, options, className, size = "md", ar
   </div>
 );
 
-export const Skeleton = ({ className }) => (
-  <div className={cn("animate-pulse rounded-md bg-[hsl(var(--rule)/0.45)]", className)} />
-);
+// Loading placeholders used to be grey pulsing blocks here: the app now shows the animated SOHOFI BRICO
+// logo instead (components/LogoLoader.jsx -> LogoLoaderPlaceholder).

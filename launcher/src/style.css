@@ -2034,6 +2034,62 @@ html.help-open {
   box-shadow: 0 2px 0 var(--metal-lo);
 }
 
+/* ---------- Startup screen (src/splash.jsx): animated SOHOFI BRICO logo on a paper plate ---------- */
+
+.boot-host {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background-color: var(--navy);
+  background-image:
+    radial-gradient(circle at 50% 46%, var(--hole) 0 2.6px, transparent 3.1px),
+    radial-gradient(120% 70% at 50% -12%, rgba(247, 107, 3, 0.18), transparent 58%),
+    radial-gradient(90% 60% at 50% 115%, rgba(2, 12, 26, 0.6), transparent 70%),
+    linear-gradient(180deg, var(--navy-2), var(--navy) 40%, var(--navy-deep));
+  background-size: 28px 28px, 100% 100%, 100% 100%, 100% 100%;
+  transition: opacity 380ms var(--ease-out), visibility 380ms;
+}
+
+.boot-host.is-leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  cursor: pointer;
+}
+
+.boot-plate {
+  width: min(360px, 78vw);
+  padding: 20px 24px 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    0 30px 70px -24px rgba(2, 12, 26, 0.9),
+    0 2px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+.boot-label {
+  display: block;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--cream-dim);
+}
+
+[lang="ar"] .boot-label {
+  letter-spacing: 0;
+}
+
 /* ---------- Animations ---------- */
 
 @keyframes fade-up {
@@ -2145,6 +2201,12 @@ html.help-open {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-host {
+    transition: none;
   }
 }
 

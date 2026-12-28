@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { CategoryIcon } from "../components/CategoryIcon";
+import { LogoLoaderPlaceholder } from "../components/LogoLoader";
 import { Money } from "../components/Money";
 import { Card, EmptyState, ErrorState, PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui/button";
@@ -35,7 +36,7 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { FieldLabel, Input } from "../components/ui/input";
-import { Segmented, Skeleton } from "../components/ui/segmented";
+import { Segmented } from "../components/ui/segmented";
 import { Switch } from "../components/ui/switch";
 import { Tip } from "../components/ui/tooltip";
 import { useExpenseActions } from "../context/ExpenseActions";
@@ -470,11 +471,7 @@ const CategoriesCard = ({ style }) => {
         </label>
       ) : null}
       {categories.length === 0 ? (
-        <div className="space-y-2 px-5 pb-5">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-        </div>
+        <LogoLoaderPlaceholder width={180} className="min-h-[12rem] px-5 pb-5" />
       ) : visible.length === 0 ? (
         <EmptyState icon={Tags} title={t("common.none")} />
       ) : (
@@ -573,7 +570,7 @@ const MarginCard = ({ settings, onSaved, style }) => {
           <p className="text-xs leading-relaxed text-muted-foreground">{t("settings.marginHint")}</p>
         </form>
       ) : (
-        <Skeleton className="h-28 w-full" />
+        <LogoLoaderPlaceholder width={160} className="min-h-[7rem]" />
       )}
     </Card>
   );

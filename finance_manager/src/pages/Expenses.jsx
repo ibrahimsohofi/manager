@@ -16,12 +16,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CategoryIcon } from "../components/CategoryIcon";
+import { LogoLoaderPlaceholder } from "../components/LogoLoader";
 import { Money } from "../components/Money";
 import { EmptyState, ErrorState, PageHeader, Pager } from "../components/PageHeader";
 import { PeriodSwitcher } from "../components/PeriodSwitcher";
 import { Button } from "../components/ui/button";
 import { Input, Select } from "../components/ui/input";
-import { Segmented, Skeleton } from "../components/ui/segmented";
+import { Segmented } from "../components/ui/segmented";
 import { Tip } from "../components/ui/tooltip";
 import { useExpenseActions } from "../context/ExpenseActions";
 import { useParam, usePeriod } from "../hooks/usePeriod";
@@ -285,7 +286,7 @@ export default function Expenses() {
       </PageHeader>
 
       {!bin && data ? <Totals totals={data.totals} period={period} /> : null}
-      {!bin && !data && list.loading ? <Skeleton className="h-36 w-full" /> : null}
+      {!bin && !data && list.loading ? <LogoLoaderPlaceholder width={150} className="min-h-[5rem]" /> : null}
 
       {/* Filters */}
       <div className="no-print animate-rise-in flex flex-col gap-2.5 lg:flex-row lg:items-center" style={{ animationDelay: "120ms" }}>
@@ -337,11 +338,7 @@ export default function Expenses() {
       {list.error && !data ? (
         <ErrorState error={list.error} onRetry={list.reload} />
       ) : !data ? (
-        <div className="space-y-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
+        <LogoLoaderPlaceholder width={220} label={t("common.loading")} className="min-h-[16rem]" />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={bin ? Trash2 : ReceiptText}

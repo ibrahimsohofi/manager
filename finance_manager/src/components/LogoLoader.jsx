@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { cn } from "../lib/utils";
 import AnimatedLogo from "./AnimatedLogo";
 
 // Loading state used across the app when data is being loaded (PIN gate check, reports, ...):
@@ -39,3 +40,11 @@ export default function LogoLoader({ width = 320, label, className = "", onDark 
     </output>
   );
 }
+
+// Centred placeholder shown where the pages used to draw grey skeleton blocks (first load of a page, a
+// card, a table or a compared report). `className` carries the min-height / spacing of the area it fills.
+export const LogoLoaderPlaceholder = ({ width = 180, label, className = "", onDark = false }) => (
+  <div className={cn("flex w-full items-center justify-center", className)}>
+    <LogoLoader width={width} label={label} onDark={onDark} />
+  </div>
+);

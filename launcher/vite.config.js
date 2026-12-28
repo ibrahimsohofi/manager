@@ -173,6 +173,9 @@ function startApps() {
 
 export default defineConfig({
   plugins: [startApps()],
+  // React 18 automatic JSX runtime for the startup screen (src/splash.jsx + src/components/AnimatedLogo.tsx).
+  // Same transform @vitejs/plugin-react uses in the other apps; no React import needed in those files.
+  esbuild: { jsx: "automatic" },
   server: {
     port: 5170,
     strictPort: true,

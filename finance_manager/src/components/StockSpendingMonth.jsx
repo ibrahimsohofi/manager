@@ -12,10 +12,10 @@ import { useResource } from "../hooks/useResource";
 import { financeApi } from "../lib/api";
 import { formatInt, formatMonth, formatStamp } from "../lib/format";
 import { cn } from "../lib/utils";
+import { LogoLoaderPlaceholder } from "./LogoLoader";
 import { Money } from "./Money";
 import { ErrorState } from "./PageHeader";
 import { Button } from "./ui/button";
-import { Skeleton } from "./ui/segmented";
 
 const PAGE_SIZE = 20;
 
@@ -43,7 +43,9 @@ const StatTile = ({ label, children, loading, highlight = false, className }) =>
       {label}
     </p>
     {loading ? (
-      <Skeleton className={cn("mt-2 h-6 w-20", highlight && "bg-primary-foreground/25")} />
+      <div className="mt-2">
+        <LogoLoaderPlaceholder width={96} onDark={highlight} />
+      </div>
     ) : (
       <div className="mt-1 text-lg font-semibold leading-tight">{children}</div>
     )}
@@ -221,14 +223,11 @@ export const StockSpendingMonth = ({ year, month, onBack, backRef }) => {
               </thead>
               <tbody>
                 {!shown ? (
-                  Array.from({ length: 8 }, (_, index) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
-                    <tr key={`skeleton-${index}`}>
-                      <td colSpan={6}>
-                        <Skeleton className="h-4 w-full" />
-                      </td>
-                    </tr>
-                  ))
+                  <tr>
+                    <td colSpan={6}>
+                      <LogoLoaderPlaceholder width={150} className="min-h-[11rem]" />
+                    </td>
+                  </tr>
                 ) : shown.rows.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-sm text-muted-foreground">

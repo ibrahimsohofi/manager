@@ -21,7 +21,7 @@ share a product catalogue:
 | --- | --- | --- | --- | --- |
 | [`products_manager`](./products_manager) | Product catalogue, stock levels, price history, QR codes, Excel export | React 18 + TypeScript + Vite | Express on **port 5000** | `products_manager` |
 | [`sales_manager`](./sales_manager) | Sales entry, customers, credit tracking, wishlists, suppliers, reports | React 18 + JSX + Vite | Express on **port 3001** | `bricojamal` |
-| [`finance_manager`](./finance_manager) | Expenses, real monthly / yearly profit, break-even, stock & purchases (PIN-locked) | React 18 + JSX + Vite, **port 5175** | Express on **port 3002** | `finance_manager` (+ reads `bricojamal`) |
+| [`finance_manager`](./finance_manager) | Expenses, real monthly / yearly profit, break-even, stock & purchases (PIN-locked) | React 18 + JSX + Vite + `framer-motion`, **port 5175** | Express on **port 3002** | `finance_manager` (+ reads `bricojamal`) |
 
 All apps are French-first with full Arabic RTL support, use Tailwind CSS + shadcn/ui,
 and display prices in **MAD (Moroccan Dirham)**. The full finance spec is in
@@ -107,7 +107,12 @@ cd products_manager        && bun install && cd ..
 cd products_manager/backend && bun install && cd ../..
 cd sales_manager           && bun install && cd ..
 cd sales_manager/server    && bun install && cd ../..
+cd finance_manager         && bun install && cd ..
 ```
+
+> `finance_manager` needs `framer-motion` and the `launcher` needs `framer-motion`, `react` and
+> `react-dom` for the animated loading logo (see [Loading indicators](#loading-indicators)).
+> Run `bun install` in those folders after pulling if the logo loader fails to resolve.
 
 ### 2. Create the databases
 
@@ -166,7 +171,12 @@ Without the switcher: `bun run dev:products` runs `products_manager` alone on :5
 
 ## Launcher
 
-`launcher/` is a dependency-free Vite page (vanilla JS) that links to the three apps.
+`launcher/` is a small Vite page (vanilla JS for the UI, React + `framer-motion` only for the
+animated logo on its startup screen) that links to the three apps.
+
+- **Startup screen**: the animated SOHOFI BRICO logo (same animation as the apps' loaders) is shown
+  over the pegboard while the first status check pings the three apps, for at least 1.8 s; a click
+  or a key press skips it, and it never stays longer than 5 s.
 
 - **URLs**: each button uses the hostname the launcher was opened with plus the app port, so it
   also works from another device on the shop network (`http://192.168.1.20:5170` opens
@@ -182,6 +192,23 @@ Without the switcher: `bun run dev:products` runs `products_manager` alone on :5
   Apps that do not answer are shown as *Hors ligne* with the command to start them.
 - **Language**: FR / ع toggle (Arabic switches the page to RTL). The choice is remembered on this PC.
 - **Keyboard**: `1`, `2`, `3` (top row or numpad) open products, sales, finance.
+
+---
+
+## Loading indicators
+
+While data is loading, the three apps show the animated **SOHOFI BRICO** logo instead of a spinner or
+pulsing skeleton blocks: product page, stock movements, price history, search results, dashboard
+(`products_manager`); catalogue, reports, customers, sales list (`sales_manager`); PIN gate, overview,
+expenses, reports, settings (`finance_manager`). Buttons, search fields and tiny sync badges keep a
+small spinner so the logo only appears for real page loading. The launcher plays the same animation
+on its startup screen.
+
+The logo is a React component animated with `framer-motion`, synced from
+[`ibrahimsohofi/animate_logo`](https://github.com/ibrahimsohofi/animate_logo) and kept as
+`src/components/AnimatedLogo.tsx` in each app. That is why `finance_manager` lists `framer-motion` in
+its dependencies, and the `launcher` lists `framer-motion`, `react` and `react-dom`. After pulling on a
+machine that already had `node_modules`, run `bun install` in those two folders.
 
 ---
 
@@ -238,8 +265,8 @@ Without the switcher: `bun run dev:products` runs `products_manager` alone on :5
 
 ```
 sohofi_brico_v2/
-├── launcher/                  Entry page: one button per app (Vite, vanilla JS, :5170)
-│   └── src/                   main.js, apps.js (URLs), i18n.js (fr / ar), icons.js, style.css
+├── launcher/                  Entry page: one button per app (Vite, :5170)
+│   └── src/                   main.js, apps.js (URLs), i18n.js (fr / ar), icons.js, style.css, splash.jsx
 ├── products_manager/          Catalogue app (React + TypeScript)
 │   ├── src/                   Components, hooks, i18n, services, types
 │   └── backend/               Express API + MySQL + image uploads

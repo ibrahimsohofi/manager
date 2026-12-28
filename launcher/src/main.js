@@ -2,10 +2,14 @@ import { APPS, quickLinkUrl } from "./apps.js";
 import { buildHelp, fillHelp, renderHelpStatus, toggleHelp } from "./help.js";
 import { MESSAGES } from "./i18n.js";
 import { APP_ICONS, ARROW_ICON, QUICK_ICONS } from "./icons.js";
+import { mountBootSplash } from "./splash.jsx";
 
 const LANG_KEY = "launcher.lang";
 const PING_TIMEOUT_MS = 2500;
 const PING_INTERVAL_MS = 8000;
+/** Startup screen: shown at least this long (so the logo animation is seen) and at most MAX_SPLASH_MS. */
+const SPLASH_MIN_MS = 1800;
+const SPLASH_MAX_MS = 5000;
 /** "?" on most layouts, "؟" on Arabic keyboards (same physical key). */
 const HELP_KEYS = new Set(["?", "؟", "F1"]);
 
@@ -307,7 +311,16 @@ function onKeyDown(event) {
 buildTags();
 buildHelp({ messages, onRecheck: recheckFromHelp });
 fillTexts();
-checkAll();
+
+// Startup screen: the animated SOHOFI BRICO logo stays while the first check pings the three apps,
+// then fades out (a click or a key press skips it; SPLASH_MAX_MS guarantees it never blocks the page).
+const splash = mountBootSplash();
+const splashStart = performance.now();
+window.setTimeout(() => splash.dismiss(), SPLASH_MAX_MS);
+checkAll().finally(() => {
+  const waited = performance.now() - splashStart;
+  window.setTimeout(() => splash.dismiss(), Math.max(0, SPLASH_MIN_MS - waited));
+});
 
 for (const button of document.querySelectorAll("[data-lang]")) {
   button.addEventListener("click", () => setLang(button.dataset.lang));

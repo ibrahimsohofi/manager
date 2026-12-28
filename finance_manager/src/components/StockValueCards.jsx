@@ -13,11 +13,11 @@ import { financeApi } from "../lib/api";
 import { formatMonth, formatStamp } from "../lib/format";
 import { isYearKey, todayISO, yearOf } from "../lib/period";
 import { cn } from "../lib/utils";
+import { LogoLoaderPlaceholder } from "./LogoLoader";
 import { Money, Pct } from "./Money";
 import { ErrorState } from "./PageHeader";
 import { StockSpendingReport } from "./StockSpendingReport";
 import { Button } from "./ui/button";
-import { Skeleton } from "./ui/segmented";
 import { Tip } from "./ui/tooltip";
 
 const delay = (ms) => ({ animationDelay: `${ms}ms` });
@@ -54,12 +54,12 @@ export const useStockSummary = (period) => {
   return { ...resource, refresh };
 };
 
-/** Three card placeholders, also used by the overview's first-load skeleton. */
+/** Three cards' loading state, also used by the overview's first load: the animated SOHOFI BRICO logo. */
 export const StockCardsSkeleton = () => (
   <div className={GRID}>
-    <Skeleton className={cn("h-44", THIRD)} />
-    <Skeleton className={cn("h-44", THIRD)} />
-    <Skeleton className={cn("h-44", WIDE_THIRD)} />
+    <div className="col-span-full flex min-h-[11rem] items-center justify-center rounded-lg border border-dashed border-rule bg-background/40">
+      <LogoLoaderPlaceholder width={170} />
+    </div>
   </div>
 );
 

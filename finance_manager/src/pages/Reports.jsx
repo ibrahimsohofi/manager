@@ -22,12 +22,13 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { LogoLoaderPlaceholder } from "../components/LogoLoader";
 import { Change, Money, Pct } from "../components/Money";
 import { EmptyState, ErrorState, PageHeader, Pager } from "../components/PageHeader";
 import { PeriodSwitcher } from "../components/PeriodSwitcher";
 import { SalesBanner } from "../components/SalesBanner";
 import { Button } from "../components/ui/button";
-import { Segmented, Skeleton } from "../components/ui/segmented";
+import { Segmented } from "../components/ui/segmented";
 import { Switch } from "../components/ui/switch";
 import { Tip } from "../components/ui/tooltip";
 import { useParam, usePeriod } from "../hooks/usePeriod";
@@ -191,15 +192,14 @@ const StatementStrip = ({ label, summary, style }) => {
   );
 };
 
-const ReportSkeleton = () => (
-  <div className="space-y-4">
-    <Skeleton className="h-32 w-full" />
-    <Skeleton className="h-10 w-full" />
-    <Skeleton className="h-10 w-full" />
-    <Skeleton className="h-10 w-full" />
-    <Skeleton className="h-10 w-full" />
-  </div>
-);
+const ReportSkeleton = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="paper-card flex min-h-[26rem] items-center justify-center">
+      <LogoLoaderPlaceholder width={240} label={t("common.loading")} />
+    </div>
+  );
+};
 
 // ---------------------------------------------------------------------------------------------------------
 // Comparison mode
@@ -298,13 +298,7 @@ const ComparisonPanel = ({ period, reference, mode, current, previous, loaded, e
   if (!loaded && error) {
     content = <ErrorState error={error} onRetry={onRetry} className="mx-5 mb-5" />;
   } else if (!loaded || !current || !previous) {
-    content = (
-      <div className="space-y-2 px-5 pb-5">
-        {COMPARE_METRICS.map((metric) => (
-          <Skeleton key={metric.key} className="h-9 w-full" />
-        ))}
-      </div>
-    );
+    content = <LogoLoaderPlaceholder width={170} className="min-h-[12rem] px-5 pb-5" />;
   } else {
     const currentEmpty = !hasRecords(current);
     const referenceEmpty = !hasRecords(previous);

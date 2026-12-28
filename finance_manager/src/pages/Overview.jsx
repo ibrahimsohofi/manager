@@ -32,12 +32,12 @@ import {
 } from "recharts";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Change, Money, Pct } from "../components/Money";
+import { LogoLoaderPlaceholder } from "../components/LogoLoader";
 import { Card, EmptyState, ErrorState, PageHeader } from "../components/PageHeader";
 import { PeriodSwitcher } from "../components/PeriodSwitcher";
 import { SalesBanner } from "../components/SalesBanner";
-import { StockBlock, StockCardsSkeleton, useStockSummary } from "../components/StockValueCards";
+import { StockBlock, useStockSummary } from "../components/StockValueCards";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/segmented";
 import { Tip } from "../components/ui/tooltip";
 import { useExpenseActions } from "../context/ExpenseActions";
 import { usePreferences } from "../context/PreferencesContext";
@@ -569,7 +569,7 @@ const TwelveMonths = ({ monthly, period, onPick, className }) => {
       {monthly.error && !monthly.data ? (
         <ErrorState error={monthly.error} onRetry={monthly.reload} />
       ) : !monthly.data ? (
-        <Skeleton className="h-[280px] w-full" />
+        <LogoLoaderPlaceholder width={180} className="h-[280px]" />
       ) : (
         <div className="h-[280px] w-full" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
@@ -646,7 +646,7 @@ const WhereMoneyGoes = ({ byCategory, className }) => {
       {byCategory.error && !data ? (
         <ErrorState error={byCategory.error} onRetry={byCategory.reload} />
       ) : !data ? (
-        <Skeleton className="mx-auto size-48 rounded-full" />
+        <LogoLoaderPlaceholder width={170} className="min-h-[200px]" />
       ) : rows.length === 0 ? (
         <EmptyState icon={ReceiptText} text={t("overview.donutEmpty")} className="py-8" />
       ) : (
@@ -783,23 +783,14 @@ const PendingBills = ({ data, className }) => {
 // Page
 // ---------------------------------------------------------------------------------------------------------
 
-const OverviewSkeleton = () => (
-  <div className="space-y-6">
-    <div className="grid gap-6 lg:grid-cols-12">
-      <Skeleton className="h-[22rem] lg:col-span-5" />
-      <Skeleton className="h-[22rem] lg:col-span-7" />
+const OverviewSkeleton = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-h-[28rem] items-center justify-center">
+      <LogoLoaderPlaceholder width={260} label={t("common.loading")} />
     </div>
-    <div className="space-y-4">
-      <Skeleton className="h-9 w-64" />
-      <StockCardsSkeleton />
-    </div>
-    <div className="grid gap-6 lg:grid-cols-3">
-      <Skeleton className="h-56" />
-      <Skeleton className="h-56" />
-      <Skeleton className="h-56" />
-    </div>
-  </div>
-);
+  );
+};
 
 export default function Overview() {
   const { t, i18n } = useTranslation();
