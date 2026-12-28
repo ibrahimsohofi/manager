@@ -42,6 +42,44 @@ const parseSearchInput = (input) => {
   return { mode: "text", value: trimmed };
 };
 
+// One KPI card of the Stock page. The label sits next to the icon on the first row and the
+// value gets the full width below it, so a long amount ("1 234 567,89 MAD") wraps inside the
+// card instead of overflowing it. The currency is kept whole (never split mid-word) and the
+// break happens between the amount and the currency; the amount itself may only break when
+// even its own figures do not fit.
+const splitCurrency = (value) => {
+  const text = String(value ?? "");
+  const match = text.match(/^(.*\S)[\s\u00A0\u202F\u2009]+(\S+)$/);
+  return match ? { amount: match[1], unit: match[2] } : { amount: text, unit: "" };
+};
+
+const StatCard = ({ icon, tone, label, value }) => {
+  const { amount, unit } = splitCurrency(value);
+  return (
+    <div className="min-w-0 rounded-lg bg-white p-5 shadow-lg dark:bg-gray-800">
+      <div className="flex items-center gap-3">
+        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+          {icon}
+        </div>
+        <h3 className="min-w-0 text-sm font-medium leading-snug text-gray-500 dark:text-gray-400">
+          {label}
+        </h3>
+      </div>
+      <p className="mt-3 min-w-0 whitespace-normal text-xl font-bold leading-tight text-gray-900 tabular-nums dark:text-white 2xl:text-2xl">
+        <bdi dir="ltr">
+          <span className="break-words [overflow-wrap:anywhere]">{amount}</span>
+          {unit ? (
+            <>
+              {" "}
+              <span className="whitespace-nowrap">{unit}</span>
+            </>
+          ) : null}
+        </bdi>
+      </p>
+    </div>
+  );
+};
+
 const Inventory = () => {
   const { t } = useTranslation();
   const [products, setProducts] = useState([]);
@@ -317,118 +355,94 @@ const Inventory = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-          <div className="flex items-center">
-            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <svg
-                className="w-6 h-6 text-blue-600 dark:text-blue-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                />
-              </svg>
-            </div>
-            <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                {t("inventoryPage.totalProducts")}
-              </h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {stats.totalProducts || 0}
-              </p>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4">
+        <StatCard
+          tone="bg-blue-100 dark:bg-blue-900/30"
+          label={t("inventoryPage.totalProducts")}
+          value={stats.totalProducts || 0}
+          icon={
+            <svg
+              className="h-6 w-6 text-blue-600 dark:text-blue-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+              />
+            </svg>
+          }
+        />
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-          <div className="flex items-center">
-            <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg
-                className="w-6 h-6 text-green-600 dark:text-green-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                />
-              </svg>
-            </div>
-            <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                {t("inventoryPage.stockValue")}
-              </h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatCurrency(stats.totalStockValue || 0)}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          tone="bg-green-100 dark:bg-green-900/30"
+          label={t("inventoryPage.stockValue")}
+          value={formatCurrency(stats.totalStockValue || 0)}
+          icon={
+            <svg
+              className="h-6 w-6 text-green-600 dark:text-green-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
+              />
+            </svg>
+          }
+        />
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-          <div className="flex items-center">
-            <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <svg
-                className="w-6 h-6 text-purple-600 dark:text-purple-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                />
-              </svg>
-            </div>
-            <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                {t("inventoryPage.costValue")}
-              </h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatCurrency(stats.totalCost || 0)}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          tone="bg-purple-100 dark:bg-purple-900/30"
+          label={t("inventoryPage.costValue")}
+          value={formatCurrency(stats.stockCostValue || stats.totalCost || 0)}
+          icon={
+            <svg
+              className="h-6 w-6 text-purple-600 dark:text-purple-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
+              />
+            </svg>
+          }
+        />
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-          <div className="flex items-center">
-            <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
-              <svg
-                className="w-6 h-6 text-red-600 dark:text-red-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.966-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                />
-              </svg>
-            </div>
-            <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                {t('inventoryPage.lowStockItems')}
-              </h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {stats.lowStockCount || 0}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          tone="bg-red-100 dark:bg-red-900/30"
+          label={t("inventoryPage.lowStockItems")}
+          value={stats.lowStockCount || 0}
+          icon={
+            <svg
+              className="h-6 w-6 text-red-600 dark:text-red-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.966-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
+              />
+            </svg>
+          }
+        />
       </div>
 
       {/* Filters */}
