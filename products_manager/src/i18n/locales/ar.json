@@ -131,7 +131,7 @@
     "cancel": "إلغاء",
     "close": "إغلاق",
     "goBack": "رجوع",
-    "backToDashboard": " رجوع إلى لوحة التحكم"
+    "backToDashboard": "رجوع إلى لوحة التحكم"
   },
   "navigation": {
     "goBack": "رجوع",
@@ -173,10 +173,7 @@
     "productNotFound": "عذرًا، لا يمكن العثور على المنتج الذي تبحث عنه.",
     "title": "المنتج غير موجود",
     "notFound": "خطأ 404",
-    "searchedProductId": "معرف المنتج المطلوب:",
-    "productNotFound.title": "المنتج غير موجود",
-    "productNotFound.message": "هذا المنتج غير موجود",
-    "productNotFound.messageWithId": "المنتج رقم \"{{productId}}\" غير موجود"
+    "searchedProductId": "معرف المنتج المطلوب:"
   },
   "pagination": {
     "showing": "عرض",

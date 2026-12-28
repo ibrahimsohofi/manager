@@ -173,10 +173,7 @@
     "productNotFound": "Désolé, le produit que vous recherchez est introuvable.",
     "title": "Produit non trouvé",
     "notFound": "Erreur 404",
-    "searchedProductId": "ID du produit recherché:",
-    "productNotFound.title": "Produit non trouvé",
-    "productNotFound.message": "Ce produit n'existe pas",
-    "productNotFound.messageWithId": "Produit ID \"{{productId}}\" introuvable"
+    "searchedProductId": "ID du produit recherché:"
   },
   "pagination": {
     "showing": "Affichage de",
