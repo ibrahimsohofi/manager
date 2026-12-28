@@ -530,6 +530,83 @@ app.get("/api/integration/low-stock", async (req, res) => {
     }
 });
 
+// Stock changes since a given time (same contract as products_manager/backend/server.js:
+// GET /api/integration/stock-changes, polled by stockSyncService.fetchStockChanges).
+app.get("/api/integration/stock-changes", async (req, res) => {
+    try {
+        const {since, limit} = req.query;
+        const limitNum = Math.min(500, Math.max(1, Number.parseInt(limit, 10) || 100));
+
+        let sinceDate = null;
+        if (typeof since === "string" && since.trim()) {
+            const parsed = new Date(since);
+            if (!Number.isNaN(parsed.getTime())) sinceDate = parsed;
+        }
+        const effectiveSince = sinceDate ?? new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+        const rows = await dbQuery.execute(`
+          SELECT
+            m.product_id, m.movement_type, m.quantity, m.reason, m.reference_number, m.notes, m.created_at,
+            p.name, p.name_fr, p.name_ar, p.remaining_stock, p.min_stock_level, p.selling_price, p.unit,
+            c.name AS category_name
+          FROM stock_movements m
+          JOIN products p ON p.id = m.product_id
+          LEFT JOIN categories c ON c.id = p.category_id
+          WHERE m.created_at > ?
+          ORDER BY m.created_at DESC, m.id DESC
+          LIMIT ?
+        `, [effectiveSince, limitNum]);
+
+        const changes = rows.reverse().map((row) => {
+            const movementType = String(row.movement_type || "").toUpperCase();
+            const quantity = Number(row.quantity) || 0;
+            const delta = movementType === "OUT" ? -quantity : quantity;
+            const currentStock = Number(row.remaining_stock) || 0;
+            const minStockLevel = Number(row.min_stock_level) || 0;
+            const previousStock = Math.max(0, currentStock - delta);
+
+            return {
+                product_id: row.product_id,
+                product_name: row.name,
+                product_name_fr: row.name_fr || row.name,
+                product_name_ar: row.name_ar || row.name,
+                category: row.category_name || "General",
+                movement_type: movementType,
+                quantity,
+                previous_stock: previousStock,
+                current_stock: currentStock,
+                change: delta,
+                min_stock_level: minStockLevel,
+                selling_price: row.selling_price,
+                unit: row.unit || "piece",
+                is_low_stock: currentStock <= minStockLevel,
+                is_out_of_stock: currentStock === 0,
+                reason: row.reason || null,
+                reference_number: row.reference_number || null,
+                notes: row.notes || null,
+                timestamp: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at
+            };
+        });
+
+        res.json({
+            success: true,
+            since: effectiveSince.toISOString(),
+            generated_at: new Date().toISOString(),
+            count: changes.length,
+            changes,
+            summary: {
+                stock_in: changes.filter(change => change.change > 0).length,
+                stock_out: changes.filter(change => change.change < 0).length,
+                low_stock: changes.filter(change => change.is_low_stock).length,
+                out_of_stock: changes.filter(change => change.is_out_of_stock).length
+            }
+        });
+    } catch (error) {
+        console.error("Error fetching stock changes:", error);
+        res.status(500).json({success: false, error: error.message});
+    }
+});
+
 // Cost of one unit sold (FINANCE_PLAN.md §5.3). 0 is the column default ("not entered"), so it is
 // sent as null (unknown cost) rather than as a free item. Same rule as products_manager/backend.
 const unitCostOf = (purchasePrice) => {

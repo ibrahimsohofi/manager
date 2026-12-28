@@ -70,6 +70,16 @@ The sales app never writes to the catalogue directly. It calls the
 `/api/integration/*` endpoints exposed by `products_manager` to search products,
 check availability and decrement stock when a sale is recorded.
 
+The sales dashboard also polls `GET /api/integration/stock-changes?since=<ISO>&limit=<n>`
+(`stockSyncService.fetchStockChanges`) to alert on low / out of stock moves. It reads the
+`stock_movements` log since `since` (default: last 24 h, newest 100, max 500) and answers
+`{ success, since, generated_at, count, changes: [{ product_id, product_name, movement_type,
+quantity, previous_stock, current_stock, change, min_stock_level, is_low_stock,
+is_out_of_stock, category, timestamp, … }], summary }`, oldest change first. The row mapping
+lives in `products_manager/backend/integration/stockChanges.js` (unit tests in
+`products_manager/backend/tests/`); the standalone API mirror `sales_manager/server.js`
+serves the same endpoint.
+
 The finance app never writes to the other two databases. It reads the sales from
 `bricojamal` through a read-only pool, reads stock values and purchase spending from the
 `products_manager` API over HTTP, and keeps expenses, categories and settings in its own
@@ -125,15 +135,19 @@ Then edit each file with your MySQL credentials.
 
 ```bash
 bun run dev:all      # launcher + products + sales + finance
-bun run dev          # products_manager app + API (the Same preview)
+bun run dev          # products + sales together behind the preview gateway (:5173)
 ```
 
 Then open the launcher at **http://localhost:5170** and pick an app (click or press `1` / `2` / `3`).
 
-> In the Same sandbox the root `bun run dev` starts `products_manager` (Vite on port 5173,
-> API on port 5000) so the preview shows the product dashboard. It expects MySQL on
-> `localhost:3306` with the `products_manager` database imported.
-> Run `bun run dev:all` on a machine with MySQL to start the launcher and the three apps.
+> In the Same sandbox the root `bun run dev` starts both APIs and both pages and puts
+> [`scripts/preview-gateway.mjs`](scripts/preview-gateway.mjs) on port 5173 (the port the preview
+> forwards): products API :5000, sales API :3001, `products_manager` :5183, `sales_manager` :5184.
+> The gateway forwards every request (and the Vite HMR websocket) to the selected app and adds a
+> small **Aperçu · Produits / Ventes** pill to its pages, so the preview can switch between
+> `products_manager` and `sales_manager` (the choice is kept in the `same_preview_app` cookie,
+> `GET /__switch/products` or `/__switch/sales`). It expects MySQL on `localhost:3306` with the
+> databases imported. On a shop machine use `bun run dev:all` (launcher + apps on their own ports).
 
 Or start a single app:
 
@@ -142,6 +156,9 @@ cd launcher         && bun run dev     # entry page only (:5170)
 cd products_manager && bun run dev     # catalogue app + its API
 cd sales_manager    && bun run dev     # sales app + its API
 ```
+
+Without the switcher: `bun run dev:products` runs `products_manager` alone on :5173 and
+`bun run dev:sales` runs `sales_manager` alone on :5173.
 
 ---
 
@@ -241,7 +258,9 @@ Run from the repository root:
 
 | Script | Description |
 | --- | --- |
-| `bun run dev` | Start `products_manager` (page on :5173 + API on :5000), the Same preview |
+| `bun run dev` | Start products + sales behind the preview gateway (:5173) with the Produits / Ventes switcher |
+| `bun run dev:products` | Start `products_manager` alone (page :5173 + API :5000) |
+| `bun run dev:sales` | Start `sales_manager` alone (page :5173 + API :3001, catalogue API on :5000) |
 | `bun run dev:all` | Start the launcher; it starts all applications too |
 | `bun run dev:launcher` | Start only the launcher (no apps), on :5173 in the sandbox |
 

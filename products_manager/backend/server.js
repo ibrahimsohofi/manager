@@ -8,6 +8,8 @@ const fs = require("fs").promises;
 const mysql = require("mysql2/promise");
 // Atomic + idempotent multi-line checkout (POST /api/integration/sale/batch), shared with the sales_manager mirror
 const {createSaleBatchHandler, ensureIntegrationTables} = require("./integration/saleBatch");
+// Row mapping / query parsing for GET /api/integration/stock-changes (pure, unit-tested)
+const {parseSince, parseLimit, toStockChanges, summarizeChanges} = require("./integration/stockChanges");
 
 dotenv.config();
 
@@ -1536,6 +1538,52 @@ app.get("/api/integration/low-stock", async (req, res) => {
             }
         }
     );
+
+    // =============================================================================
+    // GET /api/integration/stock-changes
+    // Stock changes since a given time, polled by sales_manager's real-time sync
+    // (STOCK_CHANGES in sales_manager/src/config/integration.js, stockSyncService.fetchStockChanges).
+    // Source: the stock_movements log (till sales, integration stock updates, manual adjustments).
+    //   ?since=<ISO 8601 | "YYYY-MM-DD HH:MM:SS">  only changes strictly after this moment
+    //          (missing / unreadable -> last 24 hours)
+    //   ?limit=<1..500>                            newest changes kept (default 100)
+    // Each change carries the product's stock today as current_stock, the stock before that move
+    // as previous_stock, and the low / out of stock flags the sales dashboard alerts on.
+    app.get("/api/integration/stock-changes", async (req, res) => {
+        try {
+            const limitNum = parseLimit(req.query.limit);
+            const effectiveSince = parseSince(req.query.since);
+
+            // Newest first + LIMIT (a busy day keeps its latest changes); toStockChanges() puts
+            // them back in chronological order
+            const rows = await dbQuery.execute(`
+              SELECT
+                m.product_id, m.movement_type, m.quantity, m.reason, m.reference_number, m.notes, m.created_at,
+                p.name, p.name_fr, p.name_ar, p.remaining_stock, p.min_stock_level, p.selling_price, p.unit,
+                c.name AS category_name
+              FROM stock_movements m
+              JOIN products p ON p.id = m.product_id
+              LEFT JOIN categories c ON c.id = p.category_id
+              WHERE m.created_at > ?
+              ORDER BY m.created_at DESC, m.id DESC
+              LIMIT ?
+            `, [effectiveSince, limitNum]);
+
+            const changes = toStockChanges(rows);
+
+            res.json({
+                success: true,
+                since: effectiveSince.toISOString(),
+                generated_at: new Date().toISOString(),
+                count: changes.length,
+                changes,
+                summary: summarizeChanges(changes)
+            });
+        } catch (error) {
+            console.error("Error fetching stock changes:", error);
+            res.status(500).json({success: false, error: error.message});
+        }
+    });
 
     // =============================================================================
 

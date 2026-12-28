@@ -22,7 +22,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "concurrently -k -n products_api,sales_api,sales_ui -c yellow,red,green \"cd products_manager/backend && PORT=5000 bun run dev\" \"cd sales_manager/server && PORT=3001 bun run dev\" \"cd sales_manager && bun run dev:frontend -- --port 5173\"",
+    "dev": "concurrently -k -n products_api,sales_api,products_ui,sales_ui,preview -c yellow,red,blue,green,magenta \"cd products_manager/backend && PORT=5000 bun run dev\" \"cd sales_manager/server && PORT=3001 bun run dev\" \"cd products_manager && bun run dev:frontend -- --port 5183\" \"cd sales_manager && bun run dev:frontend -- --port 5184\" \"bun scripts/preview-gateway.mjs\"",
     "dev:products": "cd products_manager && PORT=5000 bun run dev",
     "dev:sales": "cd sales_manager && bun run dev:preview",
     "dev:launcher": "cd launcher && LAUNCHER_START_APPS=0 bun run dev -- --port 5173",
