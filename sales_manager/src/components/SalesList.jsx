@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as XLSX from "xlsx";
 import { SALES_MANAGER_API } from "../config/integration.js";
-import LogoLoader, { InlineLogoLoader } from "./LogoLoader";
+import LogoLoader from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import { Pagination } from "./ui/Pagination";
 import {
   AlertDialog,
@@ -468,7 +469,7 @@ const SalesList = ({ onEditSale }) => {
           >
             {exporting ? (
               <>
-                <InlineLogoLoader />
+                <InlineSpinner />
                 <span>Exporting...</span>
               </>
             ) : (
@@ -751,7 +752,14 @@ const SalesList = ({ onEditSale }) => {
               disabled={deleting}
               className="bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {deleting ? t("common.loading") : t("sales.delete")}
+              {deleting ? (
+                <>
+                  <InlineSpinner size="xs" />
+                  {t("common.loading")}
+                </>
+              ) : (
+                t("sales.delete")
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -12,6 +12,8 @@ const spinnerVariants = cva(
         success: "border-green-600 dark:border-green-400",
         warning: "border-orange-600 dark:border-orange-400",
         destructive: "border-red-600 dark:border-red-400",
+        // Follows the surrounding text colour: visible on coloured buttons and dark surfaces
+        current: "border-current",
       },
       size: {
         xs: "h-3 w-3 border-2",
@@ -41,6 +43,26 @@ export function Spinner({ className, variant, size, ariaLabel, ...props }: Spinn
       role="status"
       aria-label={ariaLabel}
       {...props}
+    />
+  );
+}
+
+// Small spinner for buttons, form submits, search fields and status badges (saving, exporting,
+// printing, searching, syncing...). The animated logo is reserved for data loading (LogoLoader).
+// `variant="current"` takes the text colour of what surrounds it, so it reads on coloured buttons.
+export function InlineSpinner({ size = "sm", className = "", label }: {
+  size?: "xs" | "sm" | "default" | "lg" | "xl";
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        spinnerVariants({ variant: "current", size }),
+        "inline-block shrink-0 align-middle",
+        className
+      )}
+      {...(label ? { role: "status", "aria-label": label } : { "aria-hidden": true })}
     />
   );
 }

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SALES_MANAGER_API, buildUrl } from "../config/integration.js";
 import { customerDisplay, isExactCustomerMatch } from "../lib/customerLabel.js";
 import { formatAmount } from "../lib/print.js";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import { VipBadge } from "./VipBadge.jsx";
 
 // Customer field for the till.
@@ -190,7 +190,7 @@ export default function CustomerPicker({
           }}
           className="min-w-0 flex-1 bg-transparent py-2.5 outline-none"
         />
-        {loading && <InlineLogoLoader />}
+        {loading && <InlineSpinner />}
         {selected && (
           <span
             dir="ltr"

@@ -21,7 +21,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { SALES_MANAGER_API } from "../config/integration.js";
 import inventoryService from "../services/inventoryIntegration.js";
-import LogoLoader, { InlineLogoLoader } from "./LogoLoader";
+import LogoLoader from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 
 const API_BASE_URL = `${SALES_MANAGER_API.BASE_URL}/api`;
 
@@ -666,9 +667,7 @@ const CustomerWishlist = () => {
                   <Package size={14} className="text-cyan-600 dark:text-cyan-400" />
                   {t("wishlist.form.productName")}
                   <span className="text-red-500">*</span>
-                  {isSearching && (
-                    <InlineLogoLoader width={32} />
-                  )}
+                  {isSearching && <InlineSpinner size="xs" />}
                 </label>
                 <div className="relative">
                   <input
@@ -928,7 +927,7 @@ const CustomerWishlist = () => {
                 >
                   {submitting ? (
                     <>
-                      <InlineLogoLoader />
+                      <InlineSpinner />
                       {t("common.saving")}
                     </>
                   ) : (

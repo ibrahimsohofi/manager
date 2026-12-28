@@ -44,7 +44,8 @@ import {
   printHtml,
 } from "../lib/print.js";
 import CustomerActivity from "./CustomerActivity.jsx";
-import LogoLoader, { InlineLogoLoader } from "./LogoLoader";
+import LogoLoader from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import PhoneActions from "./PhoneActions.jsx";
 import { VipBadge, VipSwitch } from "./VipBadge.jsx";
 
@@ -1174,7 +1175,7 @@ export default function CustomerDetails() {
                                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-400 bg-white px-4 py-2 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:bg-amber-900/60"
                               >
                                 {printing ? (
-                                  <InlineLogoLoader />
+                                  <InlineSpinner />
                                 ) : (
                                   <Printer className="h-4 w-4" aria-hidden="true" />
                                 )}
@@ -1474,7 +1475,7 @@ export default function CustomerDetails() {
                       accountMode === "payment" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-600 hover:bg-amber-700"
                     }`}
                   >
-                    {entrySaving ? <InlineLogoLoader /> : <Check className="h-4 w-4" />}
+                    {entrySaving ? <InlineSpinner /> : <Check className="h-4 w-4" />}
                     {entrySaving ? tr("saving") : tr("account.save")}
                   </button>
                 </div>
@@ -1550,7 +1551,7 @@ export default function CustomerDetails() {
                           }
                         >
                           {deleting ? (
-                            <InlineLogoLoader width={32} />
+                            <InlineSpinner size="xs" />
                           ) : armed ? (
                             tr("account.confirmDelete")
                           ) : (
@@ -1740,7 +1741,7 @@ export default function CustomerDetails() {
                     disabled={saving}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60"
                   >
-                    {saving ? <InlineLogoLoader /> : <Check className="h-4 w-4" />}
+                    {saving ? <InlineSpinner /> : <Check className="h-4 w-4" />}
                     {saving ? tr("saving") : tr("save")}
                   </button>
                 </div>

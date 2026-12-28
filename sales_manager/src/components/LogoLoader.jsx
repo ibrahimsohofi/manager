@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AnimatedLogo from "./AnimatedLogo";
 
-// Loading state used across the app: the animated SOHOFI BRICO logo instead of a spinner.
+// Loading state used across the app when data is being loaded (sales list, catalogue / stock,
+// reports, customers, ...): the animated SOHOFI BRICO logo instead of a spinner.
+// Buttons, save / print / sync indicators and search-field spinners do NOT use it: those use a
+// plain <Loader2 className="animate-spin" /> so the logo only appears for real data loading.
 // - `width`: max logo width in px (it shrinks to fit narrow containers)
 // - `label`: optional visible text under the logo (screen readers always get one)
 // - `onDark`: keep a light plate behind the logo on dark surfaces (camera view, ...).
@@ -35,34 +37,5 @@ export default function LogoLoader({ width = 320, label, className = "", onDark 
         <span className="sr-only">{t("common.loading")}</span>
       )}
     </output>
-  );
-}
-
-// Small looping logo for tight spots (buttons, search inputs, status badges) where a spinner used to be.
-// The logo animation plays once, so it restarts every LOOP_MS to keep showing that work is in progress.
-// - `width`: logo width in px (40 -> 16 px tall, the size of an h-4 icon; 32 -> h-3)
-// - `label`: optional screen-reader text. Decorative by default: the button text already says what is happening.
-// Always sits on a small light plate so the navy letters stay readable on coloured and dark buttons.
-const LOOP_MS = 4200;
-
-export function InlineLogoLoader({ width = 40, label, className = "" }) {
-  const [cycle, setCycle] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => setCycle((n) => n + 1), LOOP_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <span className={`inline-flex shrink-0 ${className}`}>
-      <span
-        aria-hidden="true"
-        className="inline-flex items-center justify-center rounded-[4px] bg-white/95 px-0.5 py-px shadow-sm ring-1 ring-black/5"
-        style={{ width: width + 4 }}
-      >
-        <AnimatedLogo key={cycle} width={width} shadow={false} />
-      </span>
-      {label ? <span className="sr-only">{label}</span> : null}
-    </span>
   );
 }

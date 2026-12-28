@@ -37,7 +37,7 @@ import {
   productsApi,
   round2,
 } from "../lib/carnet.js";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import {
   ConfirmDialog,
   ModalShell,
@@ -389,7 +389,7 @@ export function ContactFormDialog({ contact = null, onClose, onSaved }) {
             {t("common.cancel")}
           </button>
           <button type="submit" disabled={saving} className={primaryButton}>
-            {saving ? <InlineLogoLoader /> : null}
+            {saving ? <InlineSpinner /> : null}
             {saving
               ? tc("form.saving")
               : isEdit
@@ -594,7 +594,7 @@ function ProductDescriptionField({
             className={`${inputClass} ps-9 pe-9 ${invalid ? "border-red-400" : ""}`}
           />
           {status === "loading" ? (
-            <InlineLogoLoader width={32} className="absolute end-3 top-1/2 -translate-y-1/2" />
+            <InlineSpinner size="xs" className="absolute end-3 top-1/2 -translate-y-1/2" />
           ) : null}
 
           {showList ? (
@@ -616,7 +616,7 @@ function ProductDescriptionField({
                 </p>
               ) : status === "loading" && !results.length ? (
                 <p className="flex items-center gap-2 px-3 py-3 text-sm text-stone-500">
-                  <InlineLogoLoader />
+                  <InlineSpinner />
                   {tc("form.product.searching")}
                 </p>
               ) : status === "done" && !results.length ? (
@@ -725,7 +725,7 @@ function ProductDescriptionField({
               className="flex w-10 shrink-0 items-center justify-center bg-[color:var(--carnet-cover)] text-[color:var(--carnet-foil)] transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {idStatus === "loading" ? (
-                <InlineLogoLoader width={28} />
+                <InlineSpinner size="xs" />
               ) : (
                 <ArrowRight className="h-4 w-4" />
               )}
@@ -1311,7 +1311,7 @@ export function EntryDialog({
               disabled={saving}
               className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 ${meta.button}`}
             >
-              {saving ? <InlineLogoLoader /> : <meta.Icon className="h-4 w-4" />}
+              {saving ? <InlineSpinner /> : <meta.Icon className="h-4 w-4" />}
               {saving ? tc("form.saving") : isEdit ? tc("form.saveChanges") : tc("form.save")}
             </button>
           </div>

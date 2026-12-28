@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import inventoryService from "../services/inventoryIntegration.js";
 import { CONNECTION_STATUS } from "../config/integration.js";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 const ConnectionStatus =  ({ showDetails = false, className = "" }) => {
   const { t } = useTranslation();
   const [status, setStatus] = useState(CONNECTION_STATUS.CHECKING);
@@ -80,7 +80,7 @@ const ConnectionStatus =  ({ showDetails = false, className = "" }) => {
           textColor: "text-blue-600 dark:text-blue-400",
           bgColor: "bg-blue-50 dark:bg-blue-900/20",
           borderColor: "border-blue-200 dark:border-blue-800",
-          icon: <InlineLogoLoader />,
+          icon: <InlineSpinner />,
           label: t("connection.checking", "Vérification..."),
           description: t("connection.checkingInventory", "Vérification de la connexion..."),
         };

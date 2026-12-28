@@ -24,7 +24,7 @@ import {
   paymentTermsDays,
   round2,
 } from "../lib/supplierLedger.js";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 
 const MAX_AMOUNT = 9999999999.99;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -278,7 +278,7 @@ export function ConfirmDialog({ title, message, confirmLabel, busy, onConfirm, o
             disabled={busy}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
           >
-            {busy ? <InlineLogoLoader /> : null}
+            {busy ? <InlineSpinner /> : null}
             {confirmLabel}
           </button>
         </div>
@@ -761,7 +761,7 @@ export function EntryForm({
             disabled={saving}
             className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-sm transition disabled:opacity-60 ${meta.button}`}
           >
-            {saving ? <InlineLogoLoader /> : <meta.Icon className="h-4 w-4" />}
+            {saving ? <InlineSpinner /> : <meta.Icon className="h-4 w-4" />}
             {saving ? tr("form.saving") : isEdit ? tr("form.saveChanges") : tr("form.save")}
           </button>
           <button

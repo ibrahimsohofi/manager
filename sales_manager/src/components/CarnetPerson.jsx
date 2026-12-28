@@ -46,7 +46,7 @@ import {
   signedMoney,
   useCarnetT,
 } from "./CarnetShared.jsx";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 
 const QUICK_DIRECTIONS = ["gave", "received", "note"];
 
@@ -840,7 +840,7 @@ function EntryRow({ entry, highlight, busy, locked, onEdit, onDelete, onToggleRe
                 }`}
               >
                 {busy ? (
-                  <InlineLogoLoader width={34} />
+                  <InlineSpinner size="xs" />
                 ) : entry.settled ? (
                   <Undo2 className="h-3.5 w-3.5 rtl:-scale-x-100" />
                 ) : (

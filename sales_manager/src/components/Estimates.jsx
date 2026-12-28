@@ -36,7 +36,7 @@ import {
 import { escapeHtml, formatAmount, printHtml } from "../lib/print.js";
 import inventoryService from "../services/inventoryIntegration.js";
 import CustomerPicker from "./CustomerPicker.jsx";
-import { InlineLogoLoader } from "./LogoLoader.jsx";
+import { InlineSpinner } from "./ui/Spinner";
 
 // Same keys as QrSale.jsx: "convert to sale" fills the till cart + client, then opens /qr-sale.
 const QR_CART_KEY = "salesManager.qrCart";
@@ -1288,7 +1288,7 @@ export default function Estimates() {
                             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-brand px-2 py-1.5 text-xs font-semibold text-brand-foreground hover:brightness-110 disabled:cursor-wait disabled:opacity-70"
                           >
                             {converting ? (
-                              <InlineLogoLoader width={34} />
+                              <InlineSpinner size="xs" />
                             ) : (
                               <ShoppingCart className="h-3.5 w-3.5" />
                             )}

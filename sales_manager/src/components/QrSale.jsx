@@ -41,7 +41,7 @@ import {
 } from "../lib/print.js";
 import { parseScannedCode, playScanBeep } from "../lib/qr.js";
 import CustomerPicker from "./CustomerPicker.jsx";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import PairPhoneDialog, { RemoteStatusDot, remoteTone } from "./PairPhoneDialog.jsx";
 import QrScanner from "./QrScanner.jsx";
 
@@ -1090,7 +1090,7 @@ export default function QrSale() {
                   className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
                 >
                   {invoiceRetry.busy ? (
-                    <InlineLogoLoader />
+                    <InlineSpinner />
                   ) : (
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   )}

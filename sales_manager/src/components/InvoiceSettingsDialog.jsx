@@ -20,7 +20,8 @@ import {
   localizeInvoiceNote,
   printHtml,
 } from "../lib/print.js";
-import { InlineLogoLoader } from "./LogoLoader";
+import LogoLoader from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import { ModalShell, Notice } from "./SupplierLedgerShared.jsx";
 
 const SETTINGS_URL = buildUrl(
@@ -452,9 +453,8 @@ export default function InvoiceSettingsDialog({ onClose }) {
           />
 
           {status === "loading" && (
-            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
-              <InlineLogoLoader />
-              {tr("loading")}
+            <div className="flex items-center justify-center py-2" aria-live="polite">
+              <LogoLoader width={170} label={tr("loading")} />
             </div>
           )}
 
@@ -664,7 +664,7 @@ export default function InvoiceSettingsDialog({ onClose }) {
               {t("common.close")}
             </button>
             <button type="submit" disabled={!canSave} className={primaryButton}>
-              {saving ? <InlineLogoLoader /> : null}
+              {saving ? <InlineSpinner /> : null}
               {saving ? tr("saving") : tr("save")}
             </button>
           </div>

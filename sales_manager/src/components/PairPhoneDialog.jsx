@@ -20,7 +20,8 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchRemoteScannerInfo } from "../hooks/useRemoteScanner.js";
-import LogoLoader, { InlineLogoLoader } from "./LogoLoader";
+import LogoLoader from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 import { ModalShell, fieldLabel, ghostButton, inputClass } from "./SupplierLedgerShared.jsx";
 
 const ADDRESS_KEY = "salesManager.remoteScanner.address";
@@ -339,7 +340,7 @@ export default function PairPhoneDialog({ remote, onClose }) {
                 )}
                 {busy && (
                   <div className="absolute inset-0 flex items-center justify-center bg-white/85 p-3">
-                    <LogoLoader width={140} />
+                    <InlineSpinner size="lg" label={tr("state.pairing")} />
                   </div>
                 )}
               </div>
@@ -364,7 +365,7 @@ export default function PairPhoneDialog({ remote, onClose }) {
                     className="rounded-md p-1 text-gray-400 transition hover:bg-gray-100 hover:text-emerald-700 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-emerald-400"
                   >
                     {infoState === "loading" ? (
-                      <InlineLogoLoader width={32} />
+                      <InlineSpinner size="xs" />
                     ) : (
                       <RefreshCw className="h-3.5 w-3.5" />
                     )}
@@ -450,7 +451,7 @@ export default function PairPhoneDialog({ remote, onClose }) {
                       : ghostButton
                   }
                 >
-                  {busy ? <InlineLogoLoader /> : <KeyRound className="h-4 w-4" />}
+                  {busy ? <InlineSpinner /> : <KeyRound className="h-4 w-4" />}
                   {confirmNew ? tr("confirmNewCode") : tr("newCode")}
                 </button>
                 {status === "offline" && (
@@ -476,7 +477,7 @@ export default function PairPhoneDialog({ remote, onClose }) {
               disabled={busy}
               className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
             >
-              {busy ? <InlineLogoLoader /> : <KeyRound className="h-4 w-4" />}
+              {busy ? <InlineSpinner /> : <KeyRound className="h-4 w-4" />}
               {busy ? tr("state.pairing") : tr("createCode")}
             </button>
           </div>

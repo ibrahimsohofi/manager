@@ -41,7 +41,7 @@ import {
   sheetGrid,
 } from "../lib/print.js";
 import { generateProductQrDataUrl } from "../lib/qr.js";
-import { InlineLogoLoader } from "./LogoLoader";
+import { InlineSpinner } from "./ui/Spinner";
 
 const STORAGE_KEY = "salesManager.qrLabels";
 const MAX_COPIES = 500;
@@ -553,8 +553,8 @@ export default function QrLabels() {
                 className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pe-9 ps-9 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-gray-600 dark:bg-gray-900"
               />
               {searchState === "loading" && (
-                <InlineLogoLoader
-                  width={32}
+                <InlineSpinner
+                  size="xs"
                   className="absolute end-3 top-1/2 -translate-y-1/2"
                 />
               )}
@@ -1109,7 +1109,7 @@ export default function QrLabels() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {printing ? (
-                  <InlineLogoLoader width={48} />
+                  <InlineSpinner size="default" />
                 ) : (
                   <Printer className="h-5 w-5" />
                 )}
