@@ -9,8 +9,16 @@ and drugstores in Morocco.
 ![Vite](https://img.shields.io/badge/Vite-6.3-646cff)
 ![Tailwind](https://img.shields.io/badge/Tailwind-3.4-38bdf8)
 
-> Part of a monorepo. See the [root README](../README.md) for the full setup,
-> and [`backend/README.md`](./backend/README.md) for the API reference.
+> Part of a monorepo. See the [root README](../README.md) for the full setup, and
+> [API endpoints](#api-endpoints) below for the Express API reference.
+
+![Dashboard — light theme](docs/screenshots/dashboard.png)
+
+| Product detail | Produit non trouvé (with search retry) |
+| --- | --- |
+| ![Product detail page](docs/screenshots/product-detail.png) | ![Produit non trouvé page](docs/screenshots/product-not-found.png) |
+
+![Dashboard — dark theme](docs/screenshots/dashboard-dark.png)
 
 ---
 
@@ -146,7 +154,8 @@ products_manager/
 │   ├── services/api.ts            Typed API client
 │   ├── types/index.ts             Product, Category, API response types
 │   └── App.tsx                    Routes and dashboard state
-├── backend/                       Express API (see backend/README.md)
+├── backend/                       Express API (see [API endpoints](#api-endpoints)); database.sql,
+│                                  integration/saleBatch.js + stockChanges.js, tests/
 ├── vite.config.ts                 Alias `@` -> ./src, /api proxy to :5000
 ├── tailwind.config.js
 ├── capacitor.config.ts
@@ -161,6 +170,59 @@ products_manager/
 | `/view/product/:id` | Read-only product detail ("Produit non trouvé" page if missing) |
 | `/edit/product/:id` | Edit form for a single product |
 | `*` | Redirects to `/` |
+
+---
+
+## API endpoints
+
+The Express API in [`backend/server.js`](./backend/server.js) listens on **http://localhost:5000**
+(`PORT` in `backend/.env`). Every route is `/api/*`, JSON in / JSON out, mostly `{ success, ... }`.
+There is no authentication layer (keep it on a private network). Uploaded product images are
+served statically from `/uploads/<file>`.
+
+### Catalogue
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Database connection status |
+| `GET` | `/api/products` | Paginated list. Query: `search` (name, SKU, barcode or `@id`), `category` (id or `all`), `stockStatus` (`in_stock\|low\|out`), `page`, `limit` (≤ 100), `sortBy`, `sortOrder` → `{ products, pagination: { currentPage, totalPages, totalItems, itemsPerPage, hasNextPage, hasPrevPage } }` |
+| `GET` | `/api/products/:id` | One product with category name and its last price changes |
+| `POST` | `/api/products` | Create. Body: `name`, `category_id`, `purchase_price`, `selling_price`, `remaining_stock`, `min_stock_level`, `max_stock_level`, `sku`, `barcode`, `unit`, `image_url`, ... |
+| `PUT` | `/api/products/:id` | Update (the id can also travel in the body of `PUT /api/products`) |
+| `DELETE` | `/api/products/:id` | Delete (or `DELETE /api/products` with the id in the query string) |
+| `GET` | `/api/categories` | Categories with French and Arabic names |
+| `GET` | `/api/outofstock` | Products with `remaining_stock = 0` |
+
+### Prices, statistics and images
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/products/:id/price-history` | Price change timeline of one product (purchase / selling) |
+| `GET` | `/api/price-history` | Latest changes across the catalogue. Query: `limit` (≤ 200), `price_type` (`all\|purchase\|selling`) |
+| `GET` | `/api/stats` | Totals: `totalProducts`, `totalStockValue`, `lowStockCount`, `stockCostValue`, `spentThisMonth`, `spentThisYear`, `spentAllTime` |
+| `GET` | `/api/stats/spending` | Money spent on stock: totals per year and the 12 months of `?year=YYYY` |
+| `GET` | `/api/stats/spending/entries` | Purchase lines. Query: `year`, `month`, `source`, `page`, `limit` |
+| `POST` | `/api/upload` | Upload a product image (`multipart/form-data`, field `image`, ≤ 5 MB) → `{ imageUrl }` |
+| `DELETE` | `/api/upload` | Remove an uploaded image. Body: `{ imageUrl }` |
+
+### Integration (used by `sales_manager` and `finance_manager`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/integration/product/:identifier` | Look up one product: numeric id, name or SKU; `?by=barcode` forces an exact barcode match |
+| `GET` | `/api/integration/availability/:productId` | Stock and availability flags (`is_available`, `is_low_stock`) |
+| `GET` | `/api/integration/search` | Till / wishlist search. Query: `q` (name or `@id`), `limit` (≤ 50) → `{ products }` |
+| `GET` | `/api/integration/products/search` | Same search with `query` and `limit` (≤ 50) |
+| `GET` | `/api/integration/products/:id` | Product record for the sales app |
+| `POST` | `/api/integration/sale` | Record a single-line sale and decrement stock. Body: `product_id`, `quantity`, `price`, `date`, `customer_id`, `payment_method`, `discount`, `tax_amount`, `notes` |
+| `POST` | `/api/integration/sale/batch` | Multi-line ticket in one call. Body: `ticket_number` (required), `idempotency_key`, `items[] { product_id, quantity, price, discount }`, `date`, `payment_method`, `customer_id`, `notes` |
+| `POST` | `/api/integration/products/:id/update-stock` | Adjust stock directly. Body: `quantity`, `operation` (`subtract\|add`) |
+| `GET` | `/api/integration/low-stock` | Low / out-of-stock list with `status` (`out_of_stock\|critical\|low`) and `stock_deficit` |
+| `GET` | `/api/integration/stock-changes` | Stock movements for the sales alert widget. Query: `since` (ISO date, default last 24 h), `limit` (1–500, default 100) → `{ changes, summary }` |
+
+Sale recording and stock updates run in a transaction: stock is decremented, a `stock_movements`
+row is written and the product's `price_history` is updated when a price differs. The logic of
+the batch and stock-changes helpers is unit-tested (`node --test tests/stockChanges.test.js`).
 
 ---
 

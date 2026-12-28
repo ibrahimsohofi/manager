@@ -1,14 +1,14 @@
-// Same preview gateway: one preview port, two apps, one switch.
+// Same preview gateway: one preview port, three apps, one switch.
 //
-// The Same preview exposes a single port (5173), while products_manager and sales_manager are
-// two separate Vite apps. This small reverse proxy listens on the preview port, forwards every
-// request (HTTP + the Vite HMR websocket) to the selected app, and adds a "Produits / Ventes"
-// pill to its pages so the preview can switch between the two. The choice is kept in a cookie
-// (`same_preview_app`).
+// The Same preview exposes a single port (5173), while products_manager, sales_manager and
+// finance_manager are three separate Vite apps. This small reverse proxy listens on the preview
+// port, forwards every request (HTTP + the Vite HMR websocket) to the selected app, and adds a
+// "Produits / Ventes / Finances" pill to its pages so the preview can switch between the three.
+// The choice is kept in a cookie (`same_preview_app`).
 //
-// Started by the root `bun run dev` next to the two UIs (5183 products, 5184 sales) and the two
-// APIs (5000 products, 3001 sales). The apps themselves are unchanged: on the shop network they
-// keep their own ports (launcher, `bun run dev:all`).
+// Started by the root `bun run dev` next to the three UIs (5183 products, 5184 sales, 5185 finance)
+// and the three APIs (5000 products, 3001 sales, 3002 finance). The apps themselves are unchanged:
+// on the shop network they keep their own ports (launcher, `bun run dev:all`).
 
 import http from "node:http";
 import net from "node:net";
@@ -28,6 +28,11 @@ const APPS = {
     port: Number(process.env.SALES_UI_PORT) || 5184,
     label: "Ventes",
     title: "sales_manager",
+  },
+  finance: {
+    port: Number(process.env.FINANCE_UI_PORT) || 5185,
+    label: "Finances",
+    title: "finance_manager",
   },
 };
 const DEFAULT_APP = "products";
@@ -61,8 +66,8 @@ const appFromRequest = (req) => {
 
 /* ---------------------------------------------------------------- switcher pill -- */
 
-// Shown on every page of both apps. Plain links: switching sets the cookie and reloads the
-// selected app at its home page (the two apps have different routes).
+// Shown on every page of the three apps. Plain links: switching sets the cookie and reloads the
+// selected app at its home page (the apps have different routes).
 const switcherHtml = (active) => {
   const links = Object.entries(APPS)
     .map(
@@ -248,6 +253,7 @@ server.on("clientError", (_error, socket) => socket.destroy());
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Preview gateway on http://localhost:${PORT}`);
-  console.log(`  /__switch/products -> ${APPS.products.title} (:${APPS.products.port})`);
-  console.log(`  /__switch/sales    -> ${APPS.sales.title} (:${APPS.sales.port})`);
+  for (const [id, app] of Object.entries(APPS)) {
+    console.log(`  /__switch/${id.padEnd(9)} -> ${app.title} (:${app.port})`);
+  }
 });

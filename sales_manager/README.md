@@ -11,6 +11,14 @@ React 18 (JSX) frontend with an Express + MySQL API, linked to the catalogue of
 
 > Part of a monorepo. See the [root README](../README.md) for the suite overview and setup.
 
+![Dashboard](docs/screenshots/dashboard.png)
+
+| Sales history | Nouvelle vente |
+| --- | --- |
+| ![Sales history](docs/screenshots/sales-list.png) | ![Nouvelle vente](docs/screenshots/new-sale.png) |
+
+![Customer page](docs/screenshots/customer.png)
+
 ---
 
 ## Features
@@ -191,7 +199,7 @@ sales_manager/
 └── vite.config.js                  Port config, /api proxy
 ```
 
-### Routes
+### UI routes
 
 | Path | View |
 | --- | --- |
@@ -210,6 +218,107 @@ sales_manager/
 | `/carnet` , `/carnet/:contactId` | Personal ledger |
 | `/reports` | Reports |
 | `*` | Redirects to `/` |
+
+---
+
+## API endpoints
+
+The Express API in [`server/server.js`](./server/server.js) listens on **http://localhost:3001**
+(`PORT`). Every route is `/api/*`, JSON in / JSON out. It is mounted per feature:
+
+| Mount | Router file |
+| --- | --- |
+| `/api/sales` | `server/routes/sales.js` |
+| `/api/products` | `server/routes/products.js` |
+| `/api/customers` | `server/routes/customers.js` |
+| `/api/suppliers` | `server/routes/suppliers.js` |
+| `/api/integration` | `server/routes/integration.js` |
+| `/api` (wishlist) | `server/routes/wishlist.js` |
+| `/api/outofstock` | `server/routes/outofstock.js` |
+| `/api/carnet` | `server/routes/carnet.js` |
+| `/api/remote-scanner` | `server/routes/remoteScanner.js` |
+| `/api/invoices` | `server/routes/invoices.js` |
+| `/api/settings` | `server/routes/settings.js` |
+
+There is no authentication layer on the API; the phone scanner uses its own pairing tokens.
+
+### Sales — `/api/sales`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/` | List sales. Query: `category`, `date`, `startDate`, `endDate`, `search`, `limit`, `offset` |
+| `GET` | `/page` | Paged ticket list. Query: `month`, `date`, `category`, `search`, `page`, `pageSize` |
+| `GET` | `/stats` | Dashboard totals (count, revenue, average, quantity) |
+| `GET` | `/aggregated` | Sales grouped per ticket (for the history export) |
+| `GET` | `/categories` | Categories that have sales |
+| `GET` | `/months` | Months that have sales |
+| `GET` | `/:id` | One sale |
+| `POST` | `/` | Create a single-line sale |
+| `POST` | `/checkout` | Multi-line ticket (QR checkout): one call per ticket |
+| `PUT` | `/:id` | Edit a sale (stock is re-adjusted) |
+| `DELETE` | `/:id` | Delete a sale |
+| `DELETE` | `/admin/clear-all` | **Destructive:** wipe the sales table (dev / reset tool) |
+
+### Products (catalogue mirror) — `/api/products`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/` | List products. Query: `category`, `search`, `low_stock`, `supplier_id`, `limit`, `offset` |
+| `GET` | `/search` · `/categories` · `/stats` · `/low-stock` | Lookups and statistics for the till |
+| `GET` | `/price-history` · `/:id/price-history` | Price changes |
+| `GET` | `/:id` · `/sku/:sku` · `/barcode/:barcode` | Single product lookups |
+| `POST` | `/` · `PUT /:id` · `PUT /:id/stock` · `DELETE /:id` | Create, update, adjust stock, delete |
+
+### Customers — `/api/customers`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/` · `/search` · `/types` · `/top` · `/inactive` | Lists and lookups |
+| `GET` | `/:id` · `/:id/overview` · `/:id/stats` · `/:id/history` | Customer page (overview, stats, purchase history) |
+| `POST` | `/` · `PUT /:id` · `PATCH /:id` · `DELETE /:id` | Create, update, delete |
+| `GET` | `/:id/payments` · `/:id/payments/total` | Payments received |
+| `POST` | `/:id/payments` · `DELETE /:id/payments/:paymentId` | Add / remove a payment |
+| `GET` | `/:id/products` · `/:id/products/total` | Items taken on credit |
+| `POST` | `/:id/products` · `PUT /:id/products/:productId` · `DELETE /:id/products/:productId` | Add / edit / remove credit items |
+
+### Suppliers — `/api/suppliers`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/` · `/search` · `/top` · `/pending-orders` · `/ledger/balances` | Lists and balances |
+| `GET` | `/:id` · `/:id/products` · `/:id/stats` · `/:id/history` · `/:id/categories` | Supplier page |
+| `POST` | `/` · `PUT /:id` · `DELETE /:id` | Create, update, delete |
+| `GET` | `/:id/ledger` | Ledger entries |
+| `POST` | `/:id/ledger` · `PUT /:id/ledger/:entryId` · `DELETE /:id/ledger/:entryId` | Add / edit / delete a purchase, payment or return |
+
+### Wishlist, carnet, invoices, stock, settings
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/customers/:customerId/wishlist` · `/wishlist/stats` | Wishlist of a customer |
+| `POST /api/customers/:customerId/wishlist` · `/wishlist/convert` | Add an item, convert the wishlist to a sale |
+| `GET /api/wishlist/:id` · `PUT /api/wishlist/:id` · `DELETE /api/wishlist/:id` | Edit an item |
+| `GET /api/carnet/contacts` · `/contacts/:id` | Personal ledger contacts and their account |
+| `POST /api/carnet/contacts` · `PUT /api/carnet/contacts/:id` · `DELETE /api/carnet/contacts/:id` | Manage contacts |
+| `POST /api/carnet/contacts/:id/entries` · `PUT /:entryId` · `DELETE /:entryId` | Ledger entries |
+| `PUT /api/carnet/contacts/:id/entries/:entryId/returned` | Toggle the "Compte réglé" settlement flag |
+| `POST /api/carnet/contacts/:id/settle` | Settle a contact's account |
+| `GET /api/outofstock` | Out-of-stock products (from the catalogue) |
+| `POST /api/invoices/issue` · `GET /api/invoices/:number` | Issue (or retry) an invoice; fetch it for reprint |
+| `GET /api/settings/invoice` · `PUT /api/settings/invoice` | Invoice header / footer settings |
+
+### Integration, phone scanner and health
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/integration/products/search` | Catalogue search (`q` or `search`) for the wishlist / till |
+| `GET /api/remote-scanner/info` · `/status` · `POST /pair` · `/scan` · `/result` · `/revoke` | Phone scanner pairing and scan relay (HTTPS :3443, `/phone`) |
+| `GET /api/health` | Health check |
+
+The sales app also calls the catalogue API directly (`/api/products`, `/api/categories`, `/api/stats`,
+`/api/integration/*`, `/api/outofstock`, `/api/price-history`, `/uploads`) — in development the Vite
+proxy forwards those to `products_manager` on :5000. See the
+[products API endpoints](../products_manager/README.md#api-endpoints).
 
 ---
 

@@ -22,7 +22,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "bun scripts/ensure-mysql.mjs && concurrently -k -n products_api,sales_api,products_ui,sales_ui,preview -c yellow,red,blue,green,magenta \"cd products_manager/backend && PORT=5000 bun run dev\" \"cd sales_manager/server && PORT=3001 bun run dev\" \"cd products_manager && bun run dev:frontend -- --port 5183\" \"cd sales_manager && VITE_PRODUCTS_MANAGER_URL=same-origin VITE_SALES_MANAGER_URL=same-origin bun run dev:frontend -- --port 5184\" \"bun scripts/preview-gateway.mjs\"",
+    "dev": "bun scripts/ensure-mysql.mjs && concurrently -k -n products_api,sales_api,finance_api,products_ui,sales_ui,finance_ui,preview -c yellow,red,cyan,blue,green,white,magenta \"cd products_manager/backend && PORT=5000 bun run dev\" \"cd sales_manager/server && PORT=3001 bun run dev\" \"cd finance_manager/server && PORT=3002 bun run dev\" \"cd products_manager && bun run dev:frontend -- --port 5183\" \"cd sales_manager && VITE_PRODUCTS_MANAGER_URL=same-origin VITE_SALES_MANAGER_URL=same-origin bun run dev:frontend -- --port 5184\" \"cd finance_manager && bun run dev:frontend -- --port 5185\" \"bun scripts/preview-gateway.mjs\"",
     "dev:products": "bun scripts/ensure-mysql.mjs && cd products_manager && PORT=5000 bun run dev",
     "dev:sales": "cd sales_manager && bun run dev:preview",
     "dev:launcher": "cd launcher && LAUNCHER_START_APPS=0 bun run dev -- --port 5173",
