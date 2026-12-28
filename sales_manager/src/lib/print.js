@@ -409,7 +409,7 @@ export const buildInvoiceHtml = (invoice, opts) => {
       </div>
     </div>
     <dl class="docref">
-      <div class="ref-cell ref-number">
+      <div class="ref-cell">
         <dt>${escapeHtml(labels.number)}</dt>
         <dd><bdi dir="ltr">${escapeHtml(invoice.invoice_number)}</bdi></dd>
       </div>
