@@ -175,9 +175,16 @@ export default function CarnetPerson() {
   // ----- Entries -----
   const openEntry = (direction) => setEntryDialog({ direction });
 
-  const handleEntrySaved = (saved, isEdit) => {
+  const handleEntrySaved = (saved, isEdit, meta = {}) => {
     setEntryDialog(null);
-    setNotice({ tone: "ok", text: tc(isEdit ? "notices.entryUpdated" : "notices.entrySaved") });
+    const name = account?.contact?.name;
+    setNotice({
+      tone: "ok",
+      text:
+        meta.settled && name
+          ? tc("notices.settled", { name })
+          : tc(isEdit ? "notices.entryUpdated" : "notices.entrySaved"),
+    });
     if (saved?.id) setHighlightId(Number(saved.id));
     load({ silent: true });
   };

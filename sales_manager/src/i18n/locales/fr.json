@@ -1279,6 +1279,9 @@
         "hint": "Tapez un nom pour chercher dans l'inventaire, ou entrez l'ID du produit.",
         "priceFilled": "Prix de vente repris de l'inventaire, modifiable."
       },
+      "settleAccount": "Compte réglé : solder tout le solde",
+      "settleAccountHint": "Le montant ({{amount}}), le sens « {{direction}} » et le titre sont remplis automatiquement. Le solde passe à 0,00.",
+      "settleAmountHint": "Montant calculé depuis le solde du compte. Décochez « Compte réglé » pour le saisir vous-même.",
       "toReturn": "Prêt d'objet : il doit être rendu",
       "toReturnHint": "L'objet est suivi jusqu'à son retour et ne compte pas dans le solde.",
       "returned": "Déjà rendu",

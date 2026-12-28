@@ -141,12 +141,14 @@ bun run dev          # products + sales together behind the preview gateway (:51
 Then open the launcher at **http://localhost:5170** and pick an app (click or press `1` / `2` / `3`).
 
 > In the Same sandbox the root `bun run dev` starts both APIs and both pages and puts
-> [`scripts/preview-gateway.mjs`](scripts/preview-gateway.mjs) on port 5173 (the port the preview
-> forwards): products API :5000, sales API :3001, `products_manager` :5183, `sales_manager` :5184.
+> [`scripts/preview-gateway.mjs`](scripts/preview-gateway.mjs) on the port Same forwards for the
+> preview (`PORT`, currently 3000; 5173 when nothing is set): products API :5000, sales API :3001,
+> `products_manager` :5183, `sales_manager` :5184. Before starting, `scripts/ensure-mysql.mjs` starts
+> the local MySQL/MariaDB service if nothing listens on :3306.
 > The gateway forwards every request (and the Vite HMR websocket) to the selected app and adds a
 > small **Aperçu · Produits / Ventes** pill to its pages, so the preview can switch between
 > `products_manager` and `sales_manager` (the choice is kept in the `same_preview_app` cookie,
-> `GET /__switch/products` or `/__switch/sales`). It expects MySQL on `localhost:3306` with the
+> `GET /__switch/products` or `/__switch/sales`). It expects MySQL/MariaDB on `localhost:3306` with the
 > databases imported. On a shop machine use `bun run dev:all` (launcher + apps on their own ports).
 
 Or start a single app:

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowRight,
+  CheckCircle2,
   ArrowUpRight,
   Coins,
   Package,
@@ -841,11 +842,22 @@ export function EntryDialog({
   // Inventory product picked for a "goods" entry (fills description + value, not saved as a link)
   const [product, setProduct] = useState(null);
   const [priceFilled, setPriceFilled] = useState(false);
+  // "Compte réglé": the entry cancels the whole balance (amount computed from the balance)
+  const [settleAccount, setSettleAccount] = useState(false);
   const firstFieldRef = useRef(null);
 
   const isNote = form.direction === "note";
   const isLoan = !isNote && form.kind === "goods" && form.to_return;
   const isGoods = !isNote && form.kind === "goods";
+
+  // Balance of the account without the entry being edited: what a settlement has to cancel out
+  const baseBalance = round2(
+    (Number(currentBalance) || 0) - (isEdit ? Number(entry.signed ?? entryEffect(entry)) || 0 : 0),
+  );
+  // Direction that brings the balance back to zero: receive when they owe me, give when I owe them
+  const settleDirection = baseBalance > 0 ? "received" : baseBalance < 0 ? "gave" : null;
+  const canSettle = !isNote && settleDirection !== null;
+  const settleAmount = settleDirection ? round2(Math.abs(baseBalance)) : 0;
 
   useEffect(() => {
     const id = setTimeout(() => firstFieldRef.current?.focus(), 60);
@@ -912,13 +924,33 @@ export function EntryDialog({
     setServerError("");
   };
 
+  // ----- "Compte réglé" checkbox: fills the amount + direction + title for a settlement -----
+  const toggleSettleAccount = (checked) => {
+    if (!checked) {
+      setSettleAccount(false);
+      return;
+    }
+    if (!settleDirection) return;
+    setSettleAccount(true);
+    setForm((prev) => ({
+      ...prev,
+      direction: settleDirection,
+      kind: prev.kind === "note" ? "money" : prev.kind,
+      to_return: false,
+      settled: false,
+      amount: settleAmount.toFixed(2).replace(".", ","),
+      // The title is only pre-filled when the user has not typed one
+      description: prev.description.trim() ? prev.description : tc("settle.defaultDescription"),
+    }));
+    setPriceFilled(false);
+    setErrors({});
+    setServerError("");
+  };
+
   // ----- Balance preview -----
-  const amountValue = parseAmount(form.amount);
-  const hasAmount = form.amount.trim() !== "";
+  const amountValue = settleAccount ? settleAmount : parseAmount(form.amount);
+  const hasAmount = settleAccount || form.amount.trim() !== "";
   const amountOk = Number.isFinite(amountValue) && amountValue >= 0;
-  const baseBalance = round2(
-    (Number(currentBalance) || 0) - (isEdit ? Number(entry.signed ?? entryEffect(entry)) || 0 : 0),
-  );
   const effect = entryEffect({
     direction: form.direction,
     kind: form.kind,
@@ -991,7 +1023,7 @@ export function EntryDialog({
       const saved = isEdit
         ? await carnetApi.updateEntry(contact.id, entry.id, payload)
         : await carnetApi.createEntry(contact.id, payload);
-      onSaved(saved || { ...payload, id: entry?.id }, isEdit);
+      onSaved(saved || { ...payload, id: entry?.id }, isEdit, { settled: settleAccount });
     } catch (err) {
       setServerError(apiErrorText(err, tc));
       setSaving(false);
@@ -999,8 +1031,12 @@ export function EntryDialog({
   };
 
   const meta = DIRECTION_META[form.direction] || DIRECTION_META.gave;
-  const amountLabel = isLoan ? tc("form.value") : tc("form.amount");
-  const amountRequired = form.kind === "money";
+  const amountLabel = settleAccount
+    ? tc("form.amount")
+    : isLoan
+      ? tc("form.value")
+      : tc("form.amount");
+  const amountRequired = form.kind === "money" || settleAccount;
 
   return (
     <ModalShell onClose={onClose} locked={saving} labelledBy="carnet-entry-title" wide>
@@ -1015,7 +1051,7 @@ export function EntryDialog({
 
         <div className="space-y-5 px-6 py-6">
           {/* Direction */}
-          <fieldset disabled={saving}>
+          <fieldset disabled={saving || settleAccount}>
             <legend className={fieldLabel}>{tc("form.direction")}</legend>
             <div className="grid grid-cols-3 gap-2">
               {DIRECTIONS.map((direction) => {
@@ -1031,7 +1067,7 @@ export function EntryDialog({
                       active
                         ? m.active
                         : "border-stone-200 text-stone-600 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-700/40"
-                    }`}
+                    } ${settleAccount && !active ? "opacity-50" : ""}`}
                   >
                     <m.Icon className="h-4 w-4" />
                     {tc(`directions.${direction}`)}
@@ -1043,6 +1079,38 @@ export function EntryDialog({
               {tc(`directionHints.${form.direction}`)}
             </p>
           </fieldset>
+
+          {/* Settle the whole account: amount + direction + title filled automatically */}
+          {canSettle ? (
+            <div
+              className={`rounded-xl border p-3 transition ${
+                settleAccount
+                  ? "border-emerald-400 bg-emerald-50/70 dark:border-emerald-700 dark:bg-emerald-950/25"
+                  : "border-dashed border-stone-300 bg-white/60 dark:border-stone-600 dark:bg-stone-900/40"
+              }`}
+            >
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={settleAccount}
+                  onChange={(e) => toggleSettleAccount(e.target.checked)}
+                  disabled={saving}
+                  className="mt-0.5 h-4 w-4 rounded border-stone-300 accent-emerald-600"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    {tc("form.settleAccount")}
+                  </span>
+                  <span className="block text-xs text-stone-600 dark:text-stone-400">
+                    {tc("form.settleAccountHint", {
+                      amount: money(settleAmount),
+                      direction: tc(`directions.${settleDirection}`),
+                    })}
+                  </span>
+                </span>
+              </label>
+            </div>
+          ) : null}
 
           {/* Kind */}
           {!isNote ? (
@@ -1115,6 +1183,7 @@ export function EntryDialog({
                   type="checkbox"
                   checked={form.to_return}
                   onChange={(e) => setField("to_return", e.target.checked)}
+                  disabled={saving || settleAccount}
                   className="mt-0.5 h-4 w-4 rounded border-stone-300 accent-amber-600"
                 />
                 <span>
@@ -1170,16 +1239,22 @@ export function EntryDialog({
                     inputMode="decimal"
                     autoComplete="off"
                     value={form.amount}
+                    readOnly={settleAccount}
                     onChange={(e) => setField("amount", e.target.value)}
                     placeholder="0,00"
                     aria-invalid={Boolean(errors.amount)}
-                    className={`${inputClass} carnet-display pe-14 text-xl font-semibold tabular-nums ${errors.amount ? "border-red-400" : ""}`}
+                    aria-readonly={settleAccount || undefined}
+                    className={`${inputClass} carnet-display pe-14 text-xl font-semibold tabular-nums ${errors.amount ? "border-red-400" : ""} ${settleAccount ? "cursor-not-allowed bg-stone-100 text-stone-500 dark:bg-stone-800/60 dark:text-stone-300" : ""}`}
                   />
                   <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs font-semibold text-stone-400">
                     {currency}
                   </span>
                 </div>
-                {isGoods && product && priceFilled && !errors.amount ? (
+                {settleAccount ? (
+                  <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    {tc("form.settleAmountHint")}
+                  </p>
+                ) : isGoods && product && priceFilled && !errors.amount ? (
                   <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                     {tc("form.product.priceFilled")}
                   </p>
@@ -1302,6 +1377,16 @@ export function EntryDialog({
               </dd>
             </div>
           </dl>
+          {settleAccount ? (
+            <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>
+                {tc("balance.settled", { name: contact?.name || "" })}
+                {" · "}
+                <span className="tabular-nums">{money(0)}</span>
+              </span>
+            </p>
+          ) : null}
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} disabled={saving} className={ghostButton}>
               {t("common.cancel")}

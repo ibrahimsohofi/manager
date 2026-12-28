@@ -13,7 +13,9 @@
 import http from "node:http";
 import net from "node:net";
 
-const PORT = Number(process.env.PREVIEW_GATEWAY_PORT) || 5173;
+// Same sets PORT to the port its preview forwards (3000 in the current sandbox); on a shop
+// machine neither variable is set and the gateway keeps its documented 5173.
+const PORT = Number(process.env.PREVIEW_GATEWAY_PORT || process.env.PORT) || 5173;
 const UPSTREAM_HOST = "127.0.0.1";
 
 const APPS = {
