@@ -622,8 +622,8 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
       return {
         label: t("status.outOfStock"),
         variant: "destructive" as const,
-        color: "text-red-500",
-        bgColor: "bg-red-50 dark:bg-red-900/20",
+        color: "text-red-600 dark:text-red-300",
+        bgColor: "bg-red-50 dark:bg-red-900/30",
         borderColor: "border-red-200 dark:border-red-800",
       };
     }
@@ -631,16 +631,16 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
       return {
         label: t("status.lowStock"),
         variant: "secondary" as const,
-        color: "text-amber-500",
-        bgColor: "bg-amber-50 dark:bg-amber-900/20",
+        color: "text-amber-600 dark:text-amber-300",
+        bgColor: "bg-amber-50 dark:bg-amber-900/30",
         borderColor: "border-amber-200 dark:border-amber-800",
       };
     }
     return {
       label: t("status.inStock"),
       variant: "default" as const,
-      color: "text-emerald-500",
-      bgColor: "bg-emerald-50 dark:bg-emerald-900/20",
+      color: "text-emerald-600 dark:text-emerald-300",
+      bgColor: "bg-emerald-50 dark:bg-emerald-900/30",
       borderColor: "border-emerald-200 dark:border-emerald-800",
     };
   };
@@ -943,7 +943,7 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">
                     <div className="space-y-2">
-                      <CardTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                      <CardTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-300 dark:to-indigo-300 bg-clip-text text-transparent">
                         {product.name}
                       </CardTitle>
                       <div className="flex items-center gap-2">
@@ -1022,11 +1022,11 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
                       <div className="p-3 rounded-full bg-purple-100 dark:bg-purple-900/30">
-                        <TrendingUp className="h-6 w-6 text-purple-600" />
+                        <TrendingUp className="h-6 w-6 text-purple-600 dark:text-purple-300" />
                       </div>
                       <div>
                         <p className="text-sm text-gray-500 dark:text-gray-400">{t('product.stockValue')} </p>
-                        <p className="text-xl font-bold text-purple-600">{stockValue.toFixed(2)} {t("currency")}</p>
+                        <p className="text-xl font-bold text-purple-600 dark:text-purple-400">{stockValue.toFixed(2)} {t("currency")}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -1036,11 +1036,11 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
                       <div className="p-3 rounded-full bg-orange-100 dark:bg-orange-900/30">
-                        <Zap className="h-6 w-6 text-orange-600" />
+                        <Zap className="h-6 w-6 text-orange-600 dark:text-orange-300" />
                       </div>
                       <div>
                         <p className="text-sm text-gray-500 dark:text-gray-400">{t('product.profitMargin')}</p>
-                        <p className="text-xl font-bold text-orange-600">{profitMargin}%</p>
+                        <p className="text-xl font-bold text-orange-600 dark:text-orange-400">{profitMargin}%</p>
                       </div>
                     </div>
                   </CardContent>
@@ -1071,82 +1071,81 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
                       <div className="p-3 rounded-full bg-red-100 dark:bg-red-900/30">
-                        <Shield className="h-6 w-6 text-red-600" />
+                        <Shield className="h-6 w-6 text-red-600 dark:text-red-300" />
                       </div>
                       <div>
                         <p className="text-sm text-gray-500 dark:text-gray-400">{t('product.minStockLevel')}</p>
-                        <p className="text-xl font-bold text-red-600">{product.min_stock_level || 0}</p>
+                        <p className="text-xl font-bold text-red-600 dark:text-red-400">{product.min_stock_level || 0}</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
               </div>
               {/* Product Metadata */}
-              <Card className="border-0 shadow-lg bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm relative">
-                <CardHeader className="flex flex-row items-start justify-between ">
-                  <CardTitle className="text-lg text-gray-700 dark:text-gray-300">{t('product.productInfo')}</CardTitle>
-                  {/* QR = product ID only, read by the sales_manager "Vente QR" scanner */}
-                  <QRCodeSVG
-                    className={`rounded-sm mt-0 absolute bg-white p-1 ${document.documentElement.lang==='ar'? 'top-0 left-0 ': 'top-0 right-0'}`}
-                    value={String(product.id)}
-                    size={140}
-                    level="M"
-                  />
-                </CardHeader>
-                <CardContent className="space-y-4 flex justify-between items-start">
-                  <div className="">
+              <Card className="border-0 shadow-lg bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm">
+                <CardContent className="flex flex-col gap-5 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+                  <div className="min-w-0 flex-1 space-y-4">
+                    <p className="text-lg font-semibold text-gray-700 dark:text-gray-200">
+                      {t('product.productInfo')}
+                    </p>
 
+                    <div className="flex items-center gap-3">
+                      <Barcode className="h-5 w-5 shrink-0 text-gray-400 dark:text-gray-500" />
+                      <span className="text-sm text-gray-500 dark:text-gray-400">{t('product.productId')}:</span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="font-medium tabular-nums text-gray-900 dark:text-gray-100">#{product.id}</span>
+                        <CopyButton value={product.id} label={t("identifiers.id")} />
+                      </span>
+                    </div>
+                    {product.sku && (
                       <div className="flex items-center gap-3">
-                    <Barcode className="h-5 w-5 text-gray-400" />
-                    <span className="text-sm text-gray-500">{t('product.productId')}:</span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="font-medium tabular-nums">#{product.id}</span>
-                      <CopyButton value={product.id} label={t("identifiers.id")} />
-                    </span>
-                  </div>
-                  {product.sku && (
+                        <Hash className="h-5 w-5 shrink-0 text-gray-400 dark:text-gray-500" />
+                        <span className="text-sm text-gray-500 dark:text-gray-400">{t("identifiers.sku")}:</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span dir="ltr" className="font-medium font-mono text-gray-900 dark:text-gray-100">{product.sku}</span>
+                          <CopyButton value={product.sku} label={t("identifiers.sku")} />
+                        </span>
+                      </div>
+                    )}
+                    {product.barcode && (
+                      <div className="flex items-center gap-3">
+                        <ScanBarcode className="h-5 w-5 shrink-0 text-gray-400 dark:text-gray-500" />
+                        <span className="text-sm text-gray-500 dark:text-gray-400">{t("identifiers.barcode")}:</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span dir="ltr" className="font-medium font-mono tabular-nums text-gray-900 dark:text-gray-100">{product.barcode}</span>
+                          <CopyButton value={product.barcode} label={t("identifiers.barcode")} />
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-3">
-                      <Hash className="h-5 w-5 text-gray-400" />
-                      <span className="text-sm text-gray-500">{t("identifiers.sku")}:</span>
-                      <span className="inline-flex items-center gap-1">
-                        <span dir="ltr" className="font-medium font-mono">{product.sku}</span>
-                        <CopyButton value={product.sku} label={t("identifiers.sku")} />
+                      <Calendar className="h-5 w-5 shrink-0 text-gray-400 dark:text-gray-500" />
+                      <span className="text-sm text-gray-500 dark:text-gray-400">{t('product.created')}</span>
+                      <span className="font-medium text-gray-900 dark:text-gray-100">
+                        {product.created_at ? new Date(product.created_at).toLocaleDateString() : 'N/A'}
                       </span>
                     </div>
-                  )}
-                  {product.barcode && (
                     <div className="flex items-center gap-3">
-                      <ScanBarcode className="h-5 w-5 text-gray-400" />
-                      <span className="text-sm text-gray-500">{t("identifiers.barcode")}:</span>
-                      <span className="inline-flex items-center gap-1">
-                        <span dir="ltr" className="font-medium font-mono tabular-nums">{product.barcode}</span>
-                        <CopyButton value={product.barcode} label={t("identifiers.barcode")} />
+                      <Calendar className="h-5 w-5 shrink-0 text-gray-400 dark:text-gray-500" />
+                      <span className="text-sm text-gray-500 dark:text-gray-400">{t('product.lastUpdated')}</span>
+                      <span className="font-medium text-gray-900 dark:text-gray-100">
+                        {product.updated_at ? new Date(product.updated_at).toLocaleDateString() : 'N/A'}
                       </span>
                     </div>
-                  )}
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-5 w-5 text-gray-400" />
-                    <span className="text-sm text-gray-500">{t('product.created')}</span>
-                    <span className="font-medium">
-                      {product.created_at ? new Date(product.created_at).toLocaleDateString() : 'N/A'}
-                    </span>
+                    {product.description && (
+                      <div className="border-t border-gray-200 pt-4 dark:border-gray-700">
+                        <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+                          {product.description}
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-5 w-5 text-gray-400" />
-                    <span className="text-sm text-gray-500">{t('product.lastUpdated')}</span>
-                    <span className="font-medium">
-                      {product.updated_at ? new Date(product.updated_at).toLocaleDateString() : 'N/A'}
-                    </span>
-                  </div>
-                  {product.description && (
-                    <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                      <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                        {product.description}
-                      </p>
+
+                  {/* QR = product ID only, read by the sales_manager "Vente QR" scanner.
+                      White tile in both themes so phone cameras can always read it. */}
+                  <div className="flex shrink-0 justify-center sm:justify-end">
+                    <div className="rounded-xl bg-white p-2 shadow-sm ring-1 ring-gray-200 dark:ring-gray-600">
+                      <QRCodeSVG value={String(product.id)} size={132} level="M" bgColor="#ffffff" fgColor="#000000" />
                     </div>
-                  )}
-                  </div>
-                  <div>
                   </div>
                 </CardContent>
               </Card>

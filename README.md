@@ -148,7 +148,7 @@ Then open the launcher at **http://localhost:5170** and pick an app (click or pr
 > The gateway forwards every request (and the Vite HMR websocket) to the selected app and adds a
 > small **Aperçu · Produits / Ventes** pill to its pages, so the preview can switch between
 > `products_manager` and `sales_manager` (the choice is kept in the `same_preview_app` cookie,
-> `GET /__switch/products` or `/__switch/sales`). It expects MySQL/MariaDB on `localhost:3306` with the
+> `GET /__switch/products` or `/__switch/sales`; add `?to=/customers/12` to open a deep link). It expects MySQL/MariaDB on `localhost:3306` with the
 > databases imported. On a shop machine use `bun run dev:all` (launcher + apps on their own ports).
 
 Or start a single app:

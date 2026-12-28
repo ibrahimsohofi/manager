@@ -29,7 +29,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { Button } from "./components/ui/button";
 import { Toaster, toast } from "sonner";
 import type { Product, Category, DashboardStats } from "./types";
-import { Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ViewProduct } from "./components/ViewProduct";
 import { ProductNotFound } from "./components/ProductNotFound";
 import { useDebounce } from "./hooks/useDebounce";
@@ -1132,6 +1132,8 @@ function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/view/product/:id" element={<ViewProductPageWrapper />} />
         <Route path="/edit/product/:id" element={<EditProductPageWrapper />} />
+        {/* Unknown URL: back to the dashboard (same behaviour as the sales app) */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {/* Single toaster for every route: toasts from the view / edit pages are shown,
           and a toast fired just before navigating (save -> back) stays visible */}

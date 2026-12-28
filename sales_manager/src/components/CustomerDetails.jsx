@@ -28,6 +28,7 @@ import {
   Sparkles,
   StickyNote,
   Trash2,
+  UserX,
   Wallet,
   X,
 } from "lucide-react";
@@ -826,31 +827,54 @@ export default function CustomerDetails() {
   }
 
   if (status !== "ready" || !overview) {
+    const isMissing = status === "notFound";
     return (
-      <div className="p-6 md:p-8">
-        <div className={`${card} mx-auto max-w-md p-8 text-center`}>
-          <AlertCircle className="mx-auto h-10 w-10 text-gray-400" />
-          <p className="mt-3 text-lg font-semibold text-gray-900 dark:text-white">
-            {status === "notFound" ? tr("notFound") : tr("loadError")}
-          </p>
-          <div className="mt-5 flex justify-center gap-2">
-            <Link
-              to="/customers"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-700"
+      <div className="space-y-6">
+        <div className={`${card} mx-auto w-full max-w-lg overflow-hidden`}>
+          {/* Thin accent strip: amber for a missing client, red for a loading error */}
+          <div
+            aria-hidden="true"
+            className={`h-1.5 w-full bg-gradient-to-r ${
+              isMissing
+                ? "from-amber-400 via-orange-500 to-amber-400"
+                : "from-rose-400 via-rose-500 to-rose-400"
+            }`}
+          />
+          <div className="flex flex-col items-center px-6 py-10 text-center sm:px-8">
+            <span
+              className={`flex h-16 w-16 items-center justify-center rounded-full ring-8 ${
+                isMissing
+                  ? "bg-amber-100 text-amber-700 ring-amber-50 dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-950/40"
+                  : "bg-rose-100 text-rose-700 ring-rose-50 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-950/30"
+              }`}
             >
-              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-              {tr("back")}
-            </Link>
-            {status === "error" && (
-              <button
-                type="button"
-                onClick={load}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+              {isMissing ? <UserX className="h-7 w-7" /> : <AlertCircle className="h-7 w-7" />}
+            </span>
+            <h1 className="mt-4 text-xl font-bold text-gray-900 dark:text-white">
+              {isMissing ? tr("notFound") : tr("loadError")}
+            </h1>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+              {isMissing ? tr("notFoundHint") : tr("loadErrorHint")}
+            </p>
+            <div className="mt-6 flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:justify-center">
+              <Link
+                to="/customers"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-200 dark:hover:bg-gray-700"
               >
-                <RefreshCw className="h-4 w-4" />
-                {tr("retry")}
-              </button>
-            )}
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+                {tr("back")}
+              </Link>
+              {status === "error" && (
+                <button
+                  type="button"
+                  onClick={() => load()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {tr("retry")}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

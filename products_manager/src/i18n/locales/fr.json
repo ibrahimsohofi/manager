@@ -173,7 +173,14 @@
     "productNotFound": "Désolé, le produit que vous recherchez est introuvable.",
     "title": "Produit non trouvé",
     "notFound": "Erreur 404",
-    "searchedProductId": "ID du produit recherché:"
+    "searchedProductId": "ID du produit recherché:",
+    "searchAgain": "Rechercher un autre produit",
+    "searchAgainHint": "Un nom, un mot du nom ou un @ID : les produits correspondants s'affichent.",
+    "searchAction": "Rechercher",
+    "searching": "Recherche…",
+    "searchResults": "Produits trouvés",
+    "searchNoMatch": "Aucun produit ne correspond à « {{query}} ».",
+    "searchFailed": "La recherche a échoué. Vérifiez la connexion au serveur."
   },
   "pagination": {
     "showing": "Affichage de",

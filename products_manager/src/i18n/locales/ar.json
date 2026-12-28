@@ -173,7 +173,14 @@
     "productNotFound": "عذرًا، لا يمكن العثور على المنتج الذي تبحث عنه.",
     "title": "المنتج غير موجود",
     "notFound": "خطأ 404",
-    "searchedProductId": "معرف المنتج المطلوب:"
+    "searchedProductId": "معرف المنتج المطلوب:",
+    "searchAgain": "ابحث عن منتج آخر",
+    "searchAgainHint": "اسم أو كلمة من الاسم أو @الرقم: تظهر المنتجات المطابقة.",
+    "searchAction": "بحث",
+    "searching": "جارٍ البحث…",
+    "searchResults": "المنتجات الموجودة",
+    "searchNoMatch": "لا يوجد منتج يطابق «{{query}}».",
+    "searchFailed": "تعذّر البحث. تحقق من الاتصال بالخادم."
   },
   "pagination": {
     "showing": "عرض",

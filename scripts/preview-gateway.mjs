@@ -196,7 +196,8 @@ const proxyHttp = (req, res, app, deadline) => {
 /* ------------------------------------------------------------------------ server -- */
 
 const server = http.createServer((req, res) => {
-  // /__switch/<app>: remember the choice, then open that app on its home page
+  // /__switch/<app>: remember the choice, then open that app (home page, or ?to=/path for
+  // a deep link, e.g. /__switch/sales?to=/customers/12)
   const switchMatch = /^\/__switch\/([a-z]+)(?:\?.*)?$/.exec(req.url || "");
   if (switchMatch) {
     const target = switchMatch[1];
@@ -205,8 +206,11 @@ const server = http.createServer((req, res) => {
       res.end("Unknown app");
       return;
     }
+    const asked = new URL(req.url || "/", "http://localhost").searchParams.get("to") || "";
+    // Only in-app paths (a single leading slash), never an external URL
+    const location = asked.startsWith("/") && !asked.startsWith("//") ? asked : "/";
     res.writeHead(302, {
-      Location: "/",
+      Location: location,
       "Set-Cookie": `${COOKIE}=${target}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`,
       "Cache-Control": "no-store",
     });
