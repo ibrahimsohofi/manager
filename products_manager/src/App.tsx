@@ -24,6 +24,7 @@ import { cn } from "./lib/utils";
 import { ProductTableSkeleton } from "./components/ProductTableSkeleton";
 import { StatsCardsSkeleton } from "./components/StatsCardsSkeleton";
 import { PageLoading } from "./components/ui/Spinner";
+import LogoLoader from "./components/LogoLoader";
 import { Pagination } from "./components/ui/Pagination";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { Button } from "./components/ui/button";
@@ -1285,11 +1286,8 @@ function EditProductPageWrapper() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-blue-900/20 dark:to-indigo-900/20">
         <Navbar />
-        <div className="container mx-auto px-6 py-8">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto" />
-            <p className="text-sm text-gray-500 mt-2">{t('ui.loadingProduct')}</p>
-          </div>
+        <div className="container mx-auto flex items-center justify-center px-6 py-16">
+          <LogoLoader width={300} label={t('ui.loadingProduct')} />
         </div>
       </div>
     );

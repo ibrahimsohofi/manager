@@ -2,7 +2,7 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, ShieldAlert, SwitchCamera } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InlineSpinner } from "./ui/Spinner";
+import LogoLoader from "./LogoLoader";
 
 const CAMERA_STORAGE_KEY = "qrScanner.cameraId";
 // Same code seen again within this window (while still in view) is ignored
@@ -194,8 +194,7 @@ const QrScanner = ({ onScan, flashKey = 0, flashStatus = "ok" }) => {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
             {status === "starting" ? (
               <output className="flex flex-col items-center gap-3 text-gray-200">
-                <InlineSpinner size="lg" />
-                <span className="text-sm font-medium">{t("qrSale.scanner.starting")}</span>
+                <LogoLoader width={140} onDark label={t("qrSale.scanner.starting")} />
               </output>
             ) : status === "error" ? (
               <>

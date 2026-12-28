@@ -44,6 +44,7 @@ import { CategoryFilter } from "./CategoryFilter";
 import { PriceHistory } from "./PriceHistory";
 import { ProductQRCode } from "./QRCodeComponent";
 import { CopyButton } from "./CopyButton";
+import LogoLoader from "./LogoLoader";
 
 interface ViewProductProps {
   product: Product;
@@ -132,8 +133,7 @@ function StockMovementHistory({ productId, isVisible, onClose }: {
         <div className="space-y-4 max-h-96 overflow-y-auto">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
-              <p className="text-sm text-gray-500 mt-2">{t('product.loadingMovements')}</p>
+              <LogoLoader width={170} label={t('product.loadingMovements')} />
             </div>
           ) : movements.length > 0 ? (
             movements.map((movement) => (
@@ -402,8 +402,7 @@ function SearchDropdown({
     >
       {isLoading ? (
         <div className="p-4 text-center">
-          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto" />
-          <p className="text-sm text-gray-500 mt-2">{t('messages.searching')}</p>
+          <LogoLoader width={120} label={t('messages.searching')} />
         </div>
       ) : products.length > 0 ? (
         <div className="py-2">
@@ -900,7 +899,7 @@ export function ViewProduct({ product, categories: initialCategories, onEdit }: 
                       <>
                         {isImageLoading && (
                           <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+                            <LogoLoader width={140} />
                           </div>
                         )}
                         <img

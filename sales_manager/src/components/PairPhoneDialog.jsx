@@ -340,7 +340,7 @@ export default function PairPhoneDialog({ remote, onClose }) {
                 )}
                 {busy && (
                   <div className="absolute inset-0 flex items-center justify-center bg-white/85 p-3">
-                    <InlineSpinner size="lg" label={tr("state.pairing")} />
+                    <LogoLoader width={130} label={tr("state.pairing")} />
                   </div>
                 )}
               </div>

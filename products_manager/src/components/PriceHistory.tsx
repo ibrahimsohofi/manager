@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/services/api";
+import LogoLoader from "./LogoLoader";
 import type { PriceHistoryItem, PriceHistoryResponse } from "@/types";
 import { toast } from "sonner";
 
@@ -188,10 +189,10 @@ export function PriceHistory({ productId, isVisible, onClose }: PriceHistoryProp
         <div className="max-h-96 overflow-y-auto p-4 space-y-3">
           {loading ? (
             <div className="text-center py-12">
-              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto" />
-              <p className="text-sm text-gray-500 mt-3">
-                {t("product.loadingPriceHistory", "Loading price history...")}
-              </p>
+              <LogoLoader
+                width={200}
+                label={t("product.loadingPriceHistory", "Loading price history...")}
+              />
             </div>
           ) : filteredHistory.length > 0 ? (
             filteredHistory.map((item) => (

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
-import AnimatedLogo from "../AnimatedLogo";
+import LogoLoader from "../LogoLoader";
 
 const spinnerVariants = cva(
   "animate-spin rounded-full border-solid border-t-transparent",
@@ -71,12 +71,7 @@ export function Loading({
         {children}
         <div className="absolute inset-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm flex items-center justify-center rounded-lg">
           <div className="flex flex-col items-center space-y-2">
-            <Spinner size={size} variant={variant} />
-            {text && (
-              <span className="text-sm text-gray-600 dark:text-gray-400">
-                {text}
-              </span>
-            )}
+            <LogoLoader width={140} label={text || undefined} />
           </div>
         </div>
       </div>
@@ -85,31 +80,20 @@ export function Loading({
 
   return (
     <div className="flex flex-col items-center justify-center space-y-2 py-8">
-      <Spinner size={size} variant={variant} />
-      {text && (
-        <span className="text-sm text-gray-600 dark:text-gray-400">{text}</span>
-      )}
+      <LogoLoader width={220} label={text || undefined} />
     </div>
   );
 }
 
-// Page Loading Component
+// Page Loading Component — animated SOHOFI BRICO logo (no spinner)
 export function PageLoading({ text = "Loading..." }: { text?: string }) {
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-blue-50 to-blue-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center">
-      <div className="flex flex-col items-center space-y-6">
-        {/* Logo Section */}
-        <div className="flex flex-col items-center space-y-4">
-          <AnimatedLogo/>
-        </div>
-
-        {/* Loading Spinner */}
-        <div className="flex flex-col items-center space-y-3">
-          <Spinner size="xl" variant="default" />
-          <h2 className="text-lg font-semibold text-blue-800 dark:text-blue-400">
-            {text}
-          </h2>
-        </div>
+      <div className="flex flex-col items-center gap-4 px-4">
+        <LogoLoader width={380} />
+        <h2 className="text-lg font-semibold text-blue-800 dark:text-blue-400">
+          {text}
+        </h2>
       </div>
     </div>
   );

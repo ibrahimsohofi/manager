@@ -1,7 +1,8 @@
 // The closed ledger (FINANCE_PLAN.md §4 #13): nothing of the shop's figures is rendered before the PIN.
-//   checking -> spinner · down -> how to start the API · setup -> PIN + confirmation · locked -> unlock
+//   checking -> animated logo · down -> how to start the API · setup -> PIN + confirmation · locked -> unlock
 // Keyboard: digits, Backspace, Escape (clear), Enter (submit). Wrong PINs are rate limited by the API (429).
 import { ArrowRight, Delete, KeyRound, Loader2, Lock, Moon, RefreshCw, ServerCrash, ShieldCheck, Sun } from "lucide-react";
+import LogoLoader from "./LogoLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePreferences } from "../context/PreferencesContext";
@@ -305,8 +306,7 @@ export const PinGate = () => {
           <div className="w-full max-w-sm">
             {status === "checking" ? (
               <div className="flex flex-col items-center gap-3 py-24 text-muted-foreground">
-                <Loader2 className="size-7 animate-spin" />
-                <span className="text-sm">{t("common.loading")}</span>
+                <LogoLoader width={220} label={t("common.loading")} />
               </div>
             ) : status === "down" ? (
               <ApiDown onRetry={check} />
