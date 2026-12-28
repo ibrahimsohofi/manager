@@ -419,8 +419,6 @@
     "removeShort": "Retirer de la liste",
     "justNow": "Consulté à l'instant",
     "viewed": "Consulté {{time}}",
-    "scrollPrev": "Produits précédents",
-    "scrollNext": "Produits suivants",
     "clear": "Effacer",
     "clearTitle": "Effacer les produits consultés ?",
     "clearHint": "La liste de cet appareil sera vidée. Les produits ne sont pas modifiés.",
