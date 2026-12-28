@@ -42,7 +42,15 @@ and drugstores in Morocco.
 - Dashboard statistics: total products, categories, inventory value, alerts
 - Excel export (`xlsx`) of the current filtered view
 - QR code generation per product for shelf labels
-- Light / dark theme, toast notifications, skeleton loaders
+- Light / dark theme, toast notifications, animated SOHOFI BRICO loading logo
+
+### Recent and not-found screens
+- **Récemment consultés**: the products opened on this device, shown as a grid on the dashboard
+  to reopen them in one click (stored locally, cleared with one button)
+- **Produit non trouvé**: a restyled 404 page with a **Rechercher un autre produit** box — type a
+  name to list up to 6 matches, or an `@ID` to jump straight to that product; loading, no-match
+  and server-error states are handled
+- Unknown URLs redirect to the dashboard instead of rendering a blank page
 
 ### Internationalisation
 - French (default) and Arabic with full RTL layout
@@ -57,6 +65,7 @@ and drugstores in Morocco.
 | --- | --- |
 | UI | React 18.3, React Router 7, Tailwind CSS 3.4, shadcn/ui + Radix UI, Lucide icons |
 | Data | TanStack Query, TanStack Virtual, React Hook Form + Zod |
+| Motion | `framer-motion` (animated loading logo only) |
 | i18n | i18next, react-i18next |
 | Build | Vite 6, TypeScript 5.6, Biome 1.9 |
 | API | Express 4, mysql2, Multer, dotenv |
@@ -124,6 +133,10 @@ products_manager/
 │   │   ├── ProductForm.tsx        Create / edit form (React Hook Form + Zod)
 │   │   ├── ProductHoverModal.tsx  Quick preview on hover
 │   │   ├── ViewProduct.tsx        Full product page
+│   │   ├── ProductNotFound.tsx    404 page + "Rechercher un autre produit" retry box
+│   │   ├── RecentlyViewedProducts.tsx  Products opened on this device
+│   │   ├── LogoLoader.tsx         Animated SOHOFI BRICO loading logo
+│   │   ├── AnimatedLogo.tsx       Logo animation (same source as the other apps)
 │   │   ├── PriceHistory.tsx       Price change timeline
 │   │   ├── QRCodeComponent.tsx    Shelf-label QR codes
 │   │   ├── CategoryFilter.tsx     Category dropdown
@@ -144,9 +157,24 @@ products_manager/
 
 | Path | View |
 | --- | --- |
-| `/` | Dashboard with statistics and the product table |
-| `/view/product/:id` | Read-only product detail |
+| `/` | Dashboard with statistics, recent products and the product table |
+| `/view/product/:id` | Read-only product detail ("Produit non trouvé" page if missing) |
 | `/edit/product/:id` | Edit form for a single product |
+| `*` | Redirects to `/` |
+
+---
+
+## Loading indicator
+
+While data loads, the app shows the animated **SOHOFI BRICO** logo instead of a spinner or grey
+skeleton blocks (`LogoLoader`, `ui/Spinner`'s `Loading` / `PageLoading`): dashboard, product page,
+stock movements, price history, product search results and image placeholders. Buttons, search
+fields and tiny sync badges keep a small spinner so the logo only marks real page loading.
+
+The animation comes from [`ibrahimsohofi/animate_logo`](https://github.com/ibrahimsohofi/animate_logo)
+and is animated with `framer-motion` (already a dependency). `LogoLoader` puts the logo on a soft
+plate that turns white in dark mode so the navy letters stay readable, and is centred in both LTR
+and RTL.
 
 ---
 

@@ -279,6 +279,15 @@ sohofi_brico_v2/
 └── package.json               Workspace scripts (concurrently)
 ```
 
+Each package has its own README with its features, routes, environment variables and structure:
+
+| Package | README |
+| --- | --- |
+| `products_manager` | [products_manager/README.md](./products_manager/README.md) |
+| `sales_manager` | [sales_manager/README.md](./sales_manager/README.md) |
+| `finance_manager` | [finance_manager/README.md](./finance_manager/README.md) |
+| `launcher` | [launcher/README.md](./launcher/README.md) |
+
 ---
 
 ## Scripts
