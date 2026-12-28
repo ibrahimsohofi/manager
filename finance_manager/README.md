@@ -11,6 +11,18 @@ suite. React 18 + JSX frontend with an Express + MySQL API, locked behind a PIN.
 > Part of a monorepo. See the [root README](../README.md) for the suite overview and the
 > full specification in [`FINANCE_PLAN.md`](../FINANCE_PLAN.md).
 
+![Overview — light theme](docs/screenshots/overview.png)
+
+| PIN gate | Expenses (f° II) |
+| --- | --- |
+| ![PIN gate](docs/screenshots/pin-gate.png) | ![Expenses](docs/screenshots/expenses.png) |
+| **Reports (f° III)** | **Settings (f° IV)** |
+| ![Reports](docs/screenshots/reports.png) | ![Settings](docs/screenshots/settings.png) |
+
+![Overview — dark theme](docs/screenshots/overview-dark.png)
+
+> Screenshots: French, 1440 × 900, with a few demo expenses in the local database.
+
 ---
 
 ## Features

@@ -11,6 +11,12 @@ Vanilla JS for the page, React + `framer-motion` only for the animated logo on t
 
 > Part of a monorepo. See the [root README](../README.md) for the suite overview.
 
+![Launcher home — all three apps online](docs/screenshots/home.png)
+
+| Startup screen | Mobile |
+| --- | --- |
+| ![Startup screen with the animated logo](docs/screenshots/startup.png) | ![Home on a phone](docs/screenshots/home-mobile.png) |
+
 ---
 
 ## Features

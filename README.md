@@ -27,9 +27,23 @@ All apps are French-first with full Arabic RTL support, use Tailwind CSS + shadc
 and display prices in **MAD (Moroccan Dirham)**. The full finance spec is in
 [`FINANCE_PLAN.md`](./FINANCE_PLAN.md).
 
+### Screens
+
+| Products | Sales | Finances |
+| --- | --- | --- |
+| ![Products dashboard](./products_manager/docs/screenshots/dashboard.png) | ![Sales dashboard](./sales_manager/docs/screenshots/dashboard.png) | ![Finance overview](./finance_manager/docs/screenshots/overview.png) |
+| ![Product detail](./products_manager/docs/screenshots/product-detail.png) | ![Nouvelle vente](./sales_manager/docs/screenshots/new-sale.png) | ![Expenses](./finance_manager/docs/screenshots/expenses.png) |
+| ![Produit non trouvé](./products_manager/docs/screenshots/product-not-found.png) | ![Customer page](./sales_manager/docs/screenshots/customer.png) | ![Reports](./finance_manager/docs/screenshots/reports.png) |
+
+More per package: [products](./products_manager/docs/screenshots/),
+[sales](./sales_manager/docs/screenshots/), [finance](./finance_manager/docs/screenshots/),
+[launcher](./launcher/docs/screenshots/).
+
 A small [`launcher`](./launcher) page (port **5170**) is the single entry point: one button
 per app (products, sales, finance), live online / offline status, FR / AR, and the keyboard
 shortcuts `1` / `2` / `3`.
+
+![Launcher home page with the three apps online](./launcher/docs/screenshots/home.png)
 
 ---
 
@@ -140,21 +154,25 @@ Then edit each file with your MySQL credentials.
 
 ```bash
 bun run dev:all      # launcher + products + sales + finance
-bun run dev          # products + sales together behind the preview gateway (:5173)
+bun run dev          # products + sales + finance together behind the preview gateway (:5173)
 ```
 
 Then open the launcher at **http://localhost:5170** and pick an app (click or press `1` / `2` / `3`).
 
-> In the Same sandbox the root `bun run dev` starts both APIs and both pages and puts
+> In the Same sandbox the root `bun run dev` starts the three APIs and three pages and puts
 > [`scripts/preview-gateway.mjs`](scripts/preview-gateway.mjs) on the port Same forwards for the
 > preview (`PORT`, currently 3000; 5173 when nothing is set): products API :5000, sales API :3001,
-> `products_manager` :5183, `sales_manager` :5184. Before starting, `scripts/ensure-mysql.mjs` starts
-> the local MySQL/MariaDB service if nothing listens on :3306.
+> finance API :3002, `products_manager` :5183, `sales_manager` :5184, `finance_manager` :5185.
+> Before starting, `scripts/ensure-mysql.mjs` starts the local MySQL/MariaDB service if nothing
+> listens on :3306.
 > The gateway forwards every request (and the Vite HMR websocket) to the selected app and adds a
-> small **Aperçu · Produits / Ventes** pill to its pages, so the preview can switch between
-> `products_manager` and `sales_manager` (the choice is kept in the `same_preview_app` cookie,
-> `GET /__switch/products` or `/__switch/sales`; add `?to=/customers/12` to open a deep link). It expects MySQL/MariaDB on `localhost:3306` with the
-> databases imported. On a shop machine use `bun run dev:all` (launcher + apps on their own ports).
+> small **Aperçu · Produits / Ventes / Finances** pill to its pages, so the preview can switch
+> between `products_manager`, `sales_manager` and `finance_manager` (the choice is kept in the
+> `same_preview_app` cookie, `GET /__switch/products`, `/__switch/sales` or `/__switch/finance`;
+> add `?to=/customers/12` to open a deep link). The finance app is still PIN-locked inside the
+> preview: the first visit asks to create the PIN (4 to 8 digits). It expects MySQL/MariaDB on
+> `localhost:3306` with the databases imported. On a shop machine use `bun run dev:all`
+> (launcher + apps on their own ports).
 
 Or start a single app:
 
@@ -288,6 +306,9 @@ Each package has its own README with its features, routes, environment variables
 | `finance_manager` | [finance_manager/README.md](./finance_manager/README.md) |
 | `launcher` | [launcher/README.md](./launcher/README.md) |
 
+Contributing rules (locale parity check, lint, tests, builds) are in
+[`CONTRIBUTING.md`](./CONTRIBUTING.md).
+
 ---
 
 ## Scripts
@@ -296,7 +317,7 @@ Run from the repository root:
 
 | Script | Description |
 | --- | --- |
-| `bun run dev` | Start products + sales behind the preview gateway (:5173) with the Produits / Ventes switcher |
+| `bun run dev` | Start products + sales + finance behind the preview gateway (:5173) with the Produits / Ventes / Finances switcher |
 | `bun run dev:products` | Start `products_manager` alone (page :5173 + API :5000) |
 | `bun run dev:sales` | Start `sales_manager` alone (page :5173 + API :3001, catalogue API on :5000) |
 | `bun run dev:all` | Start the launcher; it starts all applications too |
