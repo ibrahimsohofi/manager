@@ -157,6 +157,12 @@
     "currentStock": "Stock Actuel",
     "units": "unités",
     "lowStockWarning": "Avertissement stock faible",
+    "deleteDialog": {
+      "title": "Supprimer ce produit ?",
+      "text": "Le produit et son image seront retirés du stock. Cette action est définitive.",
+      "confirm": "Supprimer",
+      "cancel": "Annuler"
+    },
     "remove": "Effacer"
   },
   "customers": {

@@ -17,7 +17,19 @@ import { PRODUCTS_MANAGER_API, SALES_MANAGER_API } from "../config/integration.j
 import LogoLoader from "./LogoLoader";
 import ProductForm from "./ProductForm";
 import PriceHistory from "./PriceHistory";
+import { Notice } from "./SupplierLedgerShared.jsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
 import { Button } from "./ui/button";
+import { InlineSpinner } from "./ui/Spinner";
 import {
   Tooltip,
   TooltipContent,
@@ -96,6 +108,13 @@ const Inventory = () => {
   const debounceTimerRef = useRef(null);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [priceHistoryProduct, setPriceHistoryProduct] = useState(null);
+  // Delete confirmation dialog (replaces window.confirm / alert)
+  const [productToDelete, setProductToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  // Feedback banner for save / delete (replaces the browser alert boxes)
+  const [notice, setNotice] = useState(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   // Parse search input to detect @ID mode
   const searchParsed = useMemo(() => parseSearchInput(searchTerm), [searchTerm]);
@@ -220,24 +239,43 @@ const Inventory = () => {
     }
   };
 
-  const handleDeleteProduct = async (id) => {
-    if (!confirm(t("common.confirmDeleteProduct"))) return;
+  const openDeleteDialog = (product) => {
+    setDeleteFailed(false);
+    setProductToDelete(product);
+  };
 
+  const closeDeleteDialog = () => {
+    if (deleting) return;
+    setProductToDelete(null);
+    setDeleteFailed(false);
+  };
+
+  // Confirmation dialog "Supprimer": the product is removed only after the API answered ok.
+  // event.preventDefault() keeps the Radix action from closing the dialog while the request runs.
+  const confirmDeleteProduct = async (event) => {
+    event?.preventDefault();
+    if (!productToDelete || deleting) return;
+
+    setDeleting(true);
+    setDeleteFailed(false);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {
+      const response = await fetch(`${API_BASE_URL}/api/products/${productToDelete.id}`, {
         method: "DELETE",
       });
 
-      if (response.ok) {
-        fetchProducts();
-        fetchStats();
-        alert(t("common.productDeleted"));
-      } else {
-        throw new Error("Failed to delete product");
+      if (!response.ok) {
+        throw new Error(`Failed to delete product (HTTP ${response.status})`);
       }
+
+      setProductToDelete(null);
+      setNotice({ tone: "ok", text: t("common.productDeleted") });
+      fetchProducts();
+      fetchStats();
     } catch (error) {
       console.error("Error deleting product:", error);
-      alert(t("common.productDeleteError"));
+      setDeleteFailed(true);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -303,19 +341,23 @@ const Inventory = () => {
         fetchProducts();
         fetchStats();
         setShowAddForm(false);
-        setEditingProduct(null);
-        alert(
-          editingProduct
+        setNotice({
+          tone: "ok",
+          text: editingProduct
             ? t("inventory.productUpdated")
             : t("inventory.productAdded"),
-        );
+        });
+        setEditingProduct(null);
       } else {
         const body = await response.json().catch(() => null);
         throw new Error(body?.error || "Failed to save product");
       }
     } catch (error) {
       console.error("Error saving product:", error);
-      alert(error.message || "Error saving product");
+      setNotice({
+        tone: "error",
+        text: `${t("common.error")} : ${error.message || "Error saving product"}`,
+      });
     }
   };
 
@@ -353,6 +395,8 @@ const Inventory = () => {
           {t("inventory.addProduct")}
         </button>
       </div>
+
+      <Notice notice={notice} onDismiss={dismissNotice} />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4">
@@ -687,7 +731,7 @@ const Inventory = () => {
                         className="text-[#D32F2F] hover:bg-red-50  hover:text-red-700  border border-gray-300 dark:border dark:border-gray-700"
                         variant="outline"
                         size="sm"
-                        onClick={() => handleDeleteProduct(product.id)}
+                        onClick={() => openDeleteDialog(product)}
                       >
                         <Trash2 className="h-10 w-10" />
                       </Button>
@@ -741,6 +785,68 @@ const Inventory = () => {
           categories={categories}
         />
       )}
+
+      {/* Delete confirmation dialog (replaces the browser prompt) */}
+      <AlertDialog
+        open={productToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDeleteDialog();
+        }}
+      >
+        <AlertDialogContent className="max-w-md gap-5 rounded-xl border-gray-200 bg-white p-6 text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+          <AlertDialogHeader className="gap-2 text-start">
+            <AlertDialogTitle className="flex items-center gap-3 text-lg font-semibold text-gray-900 dark:text-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              {t("inventory.deleteDialog.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-gray-600 dark:text-gray-300">
+              {t("inventory.deleteDialog.text")}
+              {productToDelete?.name && (
+                <span className="mt-1 block font-medium text-gray-900 dark:text-gray-100">
+                  {productToDelete.name}
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {deleteFailed && (
+            <p
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300"
+            >
+              {t("common.productDeleteError")}
+            </p>
+          )}
+
+          <AlertDialogFooter className="gap-2 sm:gap-3 sm:space-x-0">
+            <AlertDialogCancel
+              type="button"
+              onClick={closeDeleteDialog}
+              disabled={deleting}
+              className="mt-0 border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+            >
+              {t("inventory.deleteDialog.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              type="button"
+              onClick={confirmDeleteProduct}
+              disabled={deleting}
+              className="bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {deleting ? (
+                <>
+                  <InlineSpinner size="xs" />
+                  {t("common.loading")}
+                </>
+              ) : (
+                t("inventory.deleteDialog.confirm")
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Price History Modal */}
       {priceHistoryProduct && (
