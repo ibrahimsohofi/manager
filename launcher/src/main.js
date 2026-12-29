@@ -362,8 +362,11 @@ function mountSignOut() {
   const wrap = document.createElement("div");
   wrap.className = "signout";
   const name = document.createElement("span");
+  const user = currentUser();
   name.className = "signout-user";
-  name.textContent = currentUser()?.name || currentUser()?.username || "";
+  // Compact label (the login name), full name in the tooltip: "Administrateur" would be cut off
+  name.textContent = user?.username || user?.name || "";
+  if (user?.name && user.name !== user.username) name.title = user.name;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "signout-btn";

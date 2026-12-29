@@ -83,13 +83,14 @@ const postJson = async (path, body) => {
 };
 
 /** The navy cover of the account book (same grammar as the PIN screen's cover). */
-const AuthCover = ({ app, lang, compact = false }) => {
+const AuthCover = ({ app, lang, compact = false, className }) => {
   const t = COPY[lang] || COPY.fr;
   return (
     <div
       className={cn(
         "cloth relative isolate flex overflow-hidden text-white/85",
         compact ? "h-44 items-end px-6 pb-6" : "min-h-[15rem] flex-col justify-between rounded-2xl p-8 sm:p-10",
+        className,
       )}
     >
       <div aria-hidden className="pointer-events-none absolute inset-3 rounded-sm border border-white/[0.12]" />
