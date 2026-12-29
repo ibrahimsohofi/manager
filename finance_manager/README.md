@@ -59,6 +59,12 @@ Four ledgers on one page, the tab lives in the URL (`?tab=`):
 - System card: API mode, sales database access, integration links
 
 ### Cross-cutting
+- **Admin login** (shared with the other apps, `shared/auth/index.cjs`): `AuthGate.jsx` wraps the
+  app and shows the login card (SOHOFI BRICO logo, `POST /api/auth/login` -> HttpOnly cookie
+  `sohofi_session`) until `GET /api/auth/me` answers. The header (and the PIN screen's top bar,
+  before the figures are unlocked) adds **Mot de passe** (`POST /api/auth/password`), **Identifiant
+  et mot de passe** (`POST /api/auth/credentials`: login name + optional new password) and
+  **Déconnexion** (`POST /api/auth/logout`)
 - **PIN gate**: nothing is rendered before the PIN is accepted; wrong PINs are rate limited
 - **Animated loading logo** (SOHOFI BRICO animation from
   [`ibrahimsohofi/animate_logo`](https://github.com/ibrahimsohofi/animate_logo)) instead of

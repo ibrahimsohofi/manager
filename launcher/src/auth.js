@@ -72,7 +72,6 @@ export function mountAuthGate({ onAuthenticated }) {
       <div class="auth-brand">
         <p class="auth-kicker">${t.app}</p>
         <h1 class="auth-title">SOHOFI <em>BRICO</em></h1>
-        <p class="auth-lead">${t.lead}</p>
         <ul class="auth-modules">
           ${t.modules.map((label) => `<li>${label}</li>`).join("")}
         </ul>
@@ -82,8 +81,8 @@ export function mountAuthGate({ onAuthenticated }) {
 
     <div class="auth-panel">
       <form class="auth-card" novalidate>
+        <img class="auth-logo" src="/sohofibrico_icon.webp" alt="SOHOFI BRICO" width="64" height="64" />
         <p class="auth-card-title"><span class="auth-dot"></span>${t.title}</p>
-        <p class="auth-card-lead">${t.lead}</p>
 
         <label class="auth-field">
           <span class="auth-label">${t.username}</span>
@@ -279,6 +278,162 @@ export function openPasswordDialog() {
     }
     submit.disabled = false;
     submit.textContent = t.passwordSubmit;
+  });
+
+  window.setTimeout(() => currentInput.focus(), 60);
+}
+
+/**
+ * "Identifiant et mot de passe" dialog: changes the login name of the logged-in admin and, if
+ * wanted, the password too (POST /api/auth/credentials). Opened from the top bar next to
+ * "Mot de passe".
+ */
+export function openAccountDialog() {
+  if (!state.user) return;
+  const lang = readLang();
+  const t = MESSAGES[lang].auth;
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
+  const host = document.createElement("div");
+  host.className = "password-modal";
+  host.dir = dir;
+  host.lang = lang;
+  host.innerHTML = `
+    <div class="password-backdrop" data-close></div>
+    <form class="auth-card password-card account-card" novalidate>
+      <p class="auth-card-title"><span class="auth-dot"></span>${t.accountTitle}</p>
+      <p class="auth-card-lead">${t.accountLead}</p>
+
+      <label class="auth-field">
+        <span class="auth-label">${t.loginName}</span>
+        <input class="auth-input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" />
+      </label>
+      <label class="auth-field">
+        <span class="auth-label">${t.currentPassword}</span>
+        <input class="auth-input" name="current" type="password" autocomplete="current-password" dir="ltr" />
+      </label>
+      <label class="auth-field">
+        <span class="auth-label">${t.newPasswordOptional}</span>
+        <input class="auth-input" name="next" type="password" autocomplete="new-password" dir="ltr" />
+      </label>
+      <label class="auth-field">
+        <span class="auth-label">${t.confirmPasswordOptional}</span>
+        <input class="auth-input" name="confirm" type="password" autocomplete="new-password" dir="ltr" />
+      </label>
+      <p class="password-hint">${t.accountHint}</p>
+
+      <p class="auth-error" role="alert" hidden></p>
+      <p class="auth-ok" role="status" hidden></p>
+
+      <div class="password-actions">
+        <button type="button" class="password-cancel" data-close>${t.cancel}</button>
+        <button type="submit" class="auth-submit password-submit">${t.accountSubmit}</button>
+      </div>
+    </form>
+  `;
+  document.body.appendChild(host);
+
+  const form = host.querySelector(".account-card");
+  const usernameInput = form.querySelector('input[name="username"]');
+  const currentInput = form.querySelector('input[name="current"]');
+  const nextInput = form.querySelector('input[name="next"]');
+  const confirmInput = form.querySelector('input[name="confirm"]');
+  const errorEl = form.querySelector(".auth-error");
+  const okEl = form.querySelector(".auth-ok");
+  const submit = form.querySelector(".password-submit");
+
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    host.remove();
+  };
+  const onKey = (event) => {
+    if (event.key === "Escape") close();
+  };
+  for (const el of host.querySelectorAll("[data-close]")) el.addEventListener("click", close);
+  document.addEventListener("keydown", onKey);
+
+  const showError = (message) => {
+    errorEl.textContent = message;
+    errorEl.hidden = !message;
+    okEl.hidden = true;
+  };
+
+  usernameInput.value = state.user.username || "";
+  const before = usernameInput.value;
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const username = usernameInput.value.trim();
+    const currentPassword = currentInput.value;
+    const newPassword = nextInput.value;
+    if (!username) {
+      showError(t.errors.missing_username);
+      return;
+    }
+    if (username.length < 3) {
+      showError(t.errors.username_too_short);
+      return;
+    }
+    if (!/^[A-Za-z0-9._@-]+$/.test(username)) {
+      showError(t.errors.invalid_username);
+      return;
+    }
+    if (!currentPassword) {
+      showError(t.errors.missing_password);
+      return;
+    }
+    if (newPassword) {
+      if (newPassword.length < 8) {
+        showError(t.errors.password_too_short);
+        return;
+      }
+      if (newPassword === currentPassword) {
+        showError(t.errors.password_unchanged);
+        return;
+      }
+      if (newPassword !== confirmInput.value) {
+        showError(t.errors.password_mismatch);
+        return;
+      }
+    }
+    if (username === before && !newPassword) {
+      showError(t.errors.nothing_changed);
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = t.accountSubmitting;
+    showError("");
+    try {
+      const response = await fetch(`${AUTH_BASE}/credentials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, username, newPassword: newPassword || undefined }),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.success) {
+        state.user = { ...state.user, ...(data.user || {}), username };
+        // The top bar shows the login name: refresh it without reloading the launcher.
+        const label = document.querySelector(".signout-user");
+        if (label) {
+          label.textContent = state.user.username || state.user.name || "";
+          label.title = state.user.name && state.user.name !== state.user.username ? state.user.name : "";
+        }
+        okEl.textContent = t.accountSaved;
+        okEl.hidden = false;
+        currentInput.value = "";
+        nextInput.value = "";
+        confirmInput.value = "";
+        submit.textContent = t.accountSubmit;
+        window.setTimeout(close, 1400);
+        return;
+      }
+      showError(t.errors[data?.error] || t.errors.generic);
+    } catch {
+      showError(t.errors.network);
+    }
+    submit.disabled = false;
+    submit.textContent = t.accountSubmit;
   });
 
   window.setTimeout(() => currentInput.focus(), 60);

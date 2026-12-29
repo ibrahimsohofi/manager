@@ -91,8 +91,10 @@ React 18 (JSX) frontend with an Express + MySQL API, linked to the catalogue of
 - **Admin login** (shared with the other apps): the app renders nothing before `GET /api/auth/me`
   answers — `AuthGate.jsx` shows the login card (`POST /api/auth/login` -> HttpOnly cookie
   `sohofi_session`), then the shell adds a **Mot de passe** button (change the password of the
-  logged-in account: `POST /api/auth/password`, current / new / confirm, 8 characters minimum) and
-  a **Déconnexion** button (`POST /api/auth/logout`). See `shared/auth/index.cjs` at the repo root
+  logged-in account: `POST /api/auth/password`, current / new / confirm, 8 characters minimum), an
+  **Identifiant et mot de passe** button (change the login name and, optionally, the password:
+  `POST /api/auth/credentials`) and a **Déconnexion** button (`POST /api/auth/logout`). The login
+  card carries the SOHOFI BRICO logo. See `shared/auth/index.cjs` at the repo root
 - **Animated loading logo** (SOHOFI BRICO animation from
   [`ibrahimsohofi/animate_logo`](https://github.com/ibrahimsohofi/animate_logo)) instead of
   spinners for real data loading — sales list, catalogue / stock, reports, customers, dialogs,
@@ -221,7 +223,7 @@ sales_manager/
 │   │   ├── PurchaseRequests.jsx    Demandes d'achat: editor, Excel download / import, list
 │   │   ├── Suppliers.jsx           Suppliers + SupplierLedgerShared.jsx
 │   │   ├── SupplierProductsPanel.jsx  Products of a supplier + add-to-catalogue form (on /suppliers/:id/notes)
-│   │   ├── AuthGate.jsx            Admin login screen, useAuth(), PasswordButton/Dialog, LogoutButton
+│   │   ├── AuthGate.jsx            Admin login screen, useAuth(), Password/Account buttons + dialogs, LogoutButton
 │   │   ├── Carnet.jsx              Personal ledger (Carnet, CarnetPerson, CarnetShared)
 │   │   ├── QrSale.jsx / QrScanner.jsx / QrLabels.jsx   QR flows
 │   │   ├── PairPhoneDialog.jsx     Phone scanner pairing
@@ -294,7 +296,7 @@ The Express API in [`server/server.js`](./server/server.js) listens on **http://
 | `/api/bills` | `server/routes/bills.js` |
 | `/api/purchase-requests` | `server/routes/purchaseRequests.js` |
 | `/api/settings` | `server/routes/settings.js` |
-| `/api/auth` | `shared/auth/index.cjs` (login, me, logout, password) |
+| `/api/auth` | `shared/auth/index.cjs` (login, me, logout, password, credentials) |
 
 The **pages** are behind the admin login of the suite (cookie `sohofi_session`): without it the
 app shows the login screen and calls no route below. The API routes themselves do not check the
@@ -308,6 +310,7 @@ cookie (keep the API on the shop LAN); the phone scanner uses its own pairing to
 | `GET` | `/api/auth/me` | `{ authenticated, user? }` — never 401 (the UI needs a plain answer) |
 | `POST` | `/api/auth/logout` | Clears the cookie |
 | `POST` | `/api/auth/password` | `{ currentPassword, newPassword }` -> `{ success }` (session required, 8 characters minimum, scrypt re-hash) |
+| `POST` | `/api/auth/credentials` | `{ currentPassword, username?, newPassword? }` -> `{ success, user }` + fresh cookie (session required; login name 3-50 chars `A-Za-z0-9._@-`; optional new password, 8 chars minimum). 409 `username_taken`, 401 `invalid_current_password`, 400 `nothing_changed` |
 
 Accounts live in `bricojamal.users` (scrypt hashes). The first boot of any API creates `admin`
 with `ADMIN_PASSWORD`, or a random password printed once in the API log. Reset from a terminal:

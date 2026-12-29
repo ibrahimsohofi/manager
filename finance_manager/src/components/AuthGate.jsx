@@ -4,7 +4,7 @@
 // which mounts the shared auth routes (shared/auth/index.cjs).
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Lock, LogOut, ShieldCheck, User } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Lock, LogOut, ShieldCheck, User, UserRound } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
 
@@ -17,7 +17,6 @@ const COPY = {
     modules: ["Produits & stock", "Caisse & ventes", "Finances"],
     app: { sales: "Caisse & ventes", products: "Produits & stock", finance: "Finances", launcher: "Accueil" },
     title: "Connexion administrateur",
-    lead: "Une seule session pour les trois applications SOHOFI BRICO.",
     username: "Identifiant",
     password: "Mot de passe",
     passwordPlaceholder: "••••••••",
@@ -35,6 +34,16 @@ const COPY = {
     passwordSubmitting: "Enregistrement…",
     passwordSaved: "Mot de passe modifié.",
     cancel: "Annuler",
+    accountOpen: "Identifiant et mot de passe",
+    accountTitle: "Identifiant et mot de passe",
+    accountLead: "Modifiez votre identifiant de connexion et, si vous le souhaitez, votre mot de passe.",
+    loginName: "Identifiant de connexion",
+    newPasswordOptional: "Nouveau mot de passe (facultatif)",
+    confirmPasswordOptional: "Confirmer le nouveau mot de passe",
+    accountHint: "Laissez le mot de passe vide pour ne changer que l'identifiant.",
+    accountSubmit: "Enregistrer",
+    accountSubmitting: "Enregistrement…",
+    accountSaved: "Identifiants modifiés.",
     securedBy: "Accès réservé à l'administrateur du magasin.",
     errors: {
       invalid_credentials: "Identifiant ou mot de passe incorrect.",
@@ -42,6 +51,13 @@ const COPY = {
       password_too_short: "Le nouveau mot de passe doit contenir au moins 8 caractères.",
       password_mismatch: "Les deux mots de passe ne correspondent pas.",
       password_unchanged: "Le nouveau mot de passe est identique à l'actuel.",
+      missing_password: "Saisissez votre mot de passe actuel.",
+      missing_username: "Saisissez un identifiant.",
+      username_too_short: "L'identifiant doit contenir au moins 3 caractères.",
+      username_too_long: "L'identifiant ne doit pas dépasser 50 caractères.",
+      invalid_username: "L'identifiant accepte lettres, chiffres, points, tirets et @ uniquement.",
+      username_taken: "Cet identifiant est déjà utilisé.",
+      nothing_changed: "Rien n'a changé : modifiez l'identifiant ou choisissez un nouveau mot de passe.",
       account_disabled: "Ce compte est désactivé.",
       too_many_attempts: "Trop de tentatives. Réessayez dans quelques minutes.",
       missing_credentials: "Saisissez l'identifiant et le mot de passe.",
@@ -55,7 +71,6 @@ const COPY = {
     modules: ["المنتجات والمخزون", "الصندوق والمبيعات", "المالية"],
     app: { sales: "الصندوق والمبيعات", products: "المنتجات والمخزون", finance: "المالية", launcher: "الرئيسية" },
     title: "تسجيل دخول المدير",
-    lead: "جلسة واحدة لتطبيقات SOHOFI BRICO الثلاثة.",
     username: "المعرّف",
     password: "كلمة المرور",
     passwordPlaceholder: "••••••••",
@@ -73,6 +88,16 @@ const COPY = {
     passwordSubmitting: "جارٍ الحفظ…",
     passwordSaved: "تم تغيير كلمة المرور.",
     cancel: "إلغاء",
+    accountOpen: "المعرّف وكلمة المرور",
+    accountTitle: "المعرّف وكلمة المرور",
+    accountLead: "غيّر معرّف الدخول، وكلمة المرور إذا أردت.",
+    loginName: "معرّف الدخول",
+    newPasswordOptional: "كلمة المرور الجديدة (اختياري)",
+    confirmPasswordOptional: "تأكيد كلمة المرور الجديدة",
+    accountHint: "اترك كلمة المرور فارغة لتغيير المعرّف فقط.",
+    accountSubmit: "حفظ",
+    accountSubmitting: "جارٍ الحفظ…",
+    accountSaved: "تم تغيير بيانات الدخول.",
     securedBy: "الدخول مخصص لمدير المحل.",
     errors: {
       invalid_credentials: "المعرّف أو كلمة المرور غير صحيحة.",
@@ -80,6 +105,13 @@ const COPY = {
       password_too_short: "يجب أن تحتوي كلمة المرور الجديدة على 8 أحرف على الأقل.",
       password_mismatch: "كلمتا المرور غير متطابقتين.",
       password_unchanged: "كلمة المرور الجديدة هي نفس الحالية.",
+      missing_password: "أدخل كلمة المرور الحالية.",
+      missing_username: "أدخل المعرّف.",
+      username_too_short: "يجب أن يحتوي المعرّف على 3 أحرف على الأقل.",
+      username_too_long: "يجب ألا يتجاوز المعرّف 50 حرفاً.",
+      invalid_username: "المعرّف يقبل الحروف والأرقام والنقطة والشرطة و@ فقط.",
+      username_taken: "هذا المعرّف مستخدم بالفعل.",
+      nothing_changed: "لم يتغير شيء: عدّل المعرّف أو اختر كلمة مرور جديدة.",
       account_disabled: "هذا الحساب معطّل.",
       too_many_attempts: "محاولات كثيرة. أعد المحاولة بعد بضع دقائق.",
       missing_credentials: "أدخل المعرّف وكلمة المرور.",
@@ -92,7 +124,7 @@ const COPY = {
 export const authLang = () =>
   typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar" : "fr";
 
-const AuthContext = createContext({ user: null, logout: async () => {} });
+const AuthContext = createContext({ user: null, logout: async () => {}, updateUser: () => {} });
 
 export const useAuth = () => useContext(AuthContext);
 
@@ -150,7 +182,6 @@ const AuthCover = ({ app, lang, compact = false, className }) => {
         >
           SOHOFI <span className="text-brand">BRICO</span>
         </h1>
-        <p className={cn("mt-3 max-w-xs text-white/65", compact ? "text-sm" : "text-base")}>{t.lead}</p>
         {compact ? null : (
           <ul className="mt-6 flex flex-wrap gap-2 text-[0.7rem] font-semibold">
             {t.modules.map((label) => (
@@ -212,11 +243,17 @@ const LoginForm = ({ app, onSuccess }) => {
       dir={t.dir}
       className="w-full rounded-2xl border border-border bg-card p-7 text-foreground shadow-[0_30px_70px_-30px_rgba(3,20,42,0.8)] sm:p-8"
     >
-      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-brand">
+      <img
+        src="/sohofibrico_icon.webp"
+        alt="SOHOFI BRICO"
+        width={56}
+        height={56}
+        className="size-14 rounded-2xl bg-white shadow-sm ring-1 ring-black/5"
+      />
+      <div className="mt-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-brand">
         <Lock className="size-4" />
         {t.title}
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
 
       <div className="mt-6 space-y-4">
         <label className="block">
@@ -313,7 +350,18 @@ export default function AuthGate({ app = "finance", children }) {
   }, []);
 
   if (state.status === "in") {
-    return <AuthContext.Provider value={{ user: state.user, logout }}>{children}</AuthContext.Provider>;
+    return (
+      <AuthContext.Provider
+        value={{
+          user: state.user,
+          logout,
+          // "Identifiant et mot de passe" dialog: keep the session name in sync after a rename
+          updateUser: (user) => setState((prev) => ({ ...prev, user })),
+        }}
+      >
+        {children}
+      </AuthContext.Provider>
+    );
   }
 
   const lang = authLang();
@@ -548,6 +596,222 @@ export const PasswordButton = ({ className, tone = "paper" }) => {
         <KeyRound />
       </Button>
       {open ? <PasswordDialog onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+};
+
+// ==================== "Identifiant et mot de passe" (login name + password of the admin) ====================
+
+/** Modal form: login name + current password + optional new password (POST /api/auth/credentials). */
+export const AccountDialog = ({ onClose }) => {
+  const t = COPY[authLang()] || COPY.fr;
+  const { user, updateUser } = useAuth();
+  const [form, setForm] = useState({
+    username: user?.username || "",
+    current: "",
+    next: "",
+    confirm: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const setField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setError("");
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy || saved) return;
+    const username = form.username.trim();
+    if (!username) {
+      setError(t.errors.missing_username);
+      return;
+    }
+    if (username.length < 3) {
+      setError(t.errors.username_too_short);
+      return;
+    }
+    if (!/^[A-Za-z0-9._@-]+$/.test(username)) {
+      setError(t.errors.invalid_username);
+      return;
+    }
+    if (!form.current) {
+      setError(t.errors.missing_password);
+      return;
+    }
+    if (form.next) {
+      if (form.next.length < 8) {
+        setError(t.errors.password_too_short);
+        return;
+      }
+      if (form.next === form.current) {
+        setError(t.errors.password_unchanged);
+        return;
+      }
+      if (form.next !== form.confirm) {
+        setError(t.errors.password_mismatch);
+        return;
+      }
+    }
+    if (username === (user?.username || "") && !form.next) {
+      setError(t.errors.nothing_changed);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { response, data } = await postJson("/credentials", {
+        currentPassword: form.current,
+        username,
+        newPassword: form.next || undefined,
+      });
+      if (response.ok && data?.success) {
+        if (data.user) updateUser(data.user);
+        setSaved(true);
+        window.setTimeout(onClose, 1400);
+        return;
+      }
+      setError(t.errors[data?.error] || t.errors.generic);
+    } catch {
+      setError(t.errors.network);
+    }
+    setBusy(false);
+  };
+
+  const field = (key, label, autoComplete, autoFocus, isName) => (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
+      <span className="relative block">
+        {isName ? (
+          <UserRound className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+        ) : (
+          <Lock className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+        )}
+        <input
+          type={isName ? "text" : "password"}
+          name={key}
+          value={form[key]}
+          onChange={(e) => setField(key, e.target.value)}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          spellCheck={false}
+          autoFocus={autoFocus}
+          dir="ltr"
+          className={passwordField}
+        />
+      </span>
+    </label>
+  );
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="account-dialog-title"
+    >
+      <button
+        type="button"
+        aria-label={t.cancel}
+        tabIndex={-1}
+        onClick={onClose}
+        className="absolute inset-0 cursor-default bg-[#061f3a]/75 backdrop-blur-[3px]"
+      />
+      <form
+        onSubmit={submit}
+        noValidate
+        dir={t.dir}
+        className="relative w-full max-w-md rounded-2xl border border-border bg-card p-7 text-foreground shadow-[0_30px_70px_-30px_rgba(3,20,42,0.85)]"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+            <UserRound className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="account-dialog-title" className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
+              {t.accountTitle}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t.accountLead}</p>
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          {field("username", t.loginName, "username", true, true)}
+          {field("current", t.currentPassword, "current-password", false, false)}
+          {field("next", t.newPasswordOptional, "new-password", false, false)}
+          {field("confirm", t.confirmPasswordOptional, "new-password", false, false)}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">{t.accountHint}</p>
+
+        {error ? (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-loss/30 bg-loss-soft px-3 py-2.5 text-sm font-medium text-loss"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        ) : null}
+
+        {saved ? (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-gain/30 bg-gain-soft px-3 py-2.5 text-sm font-medium text-gain"
+          >
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+            <span>{t.accountSaved}</span>
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose} className="px-4">
+            {t.cancel}
+          </Button>
+          <Button type="submit" disabled={busy || saved} className="gap-2 px-5">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <UserRound className="size-4" />}
+            {busy ? t.accountSubmitting : t.accountSubmit}
+          </Button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+};
+
+/** "Identifiant et mot de passe" button of the shell toggles (icon only): opens the account dialog. */
+export const AccountButton = ({ className, tone = "paper" }) => {
+  const t = COPY[authLang()] || COPY.fr;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => setOpen(true)}
+        className={cn(
+          tone === "cloth"
+            ? "text-white/75 hover:bg-white/10 hover:text-white"
+            : "text-foreground/75 hover:bg-secondary/70 hover:text-foreground",
+          className,
+        )}
+        aria-label={t.accountOpen}
+        title={t.accountOpen}
+      >
+        <UserRound />
+      </Button>
+      {open ? <AccountDialog onClose={() => setOpen(false)} /> : null}
     </>
   );
 };

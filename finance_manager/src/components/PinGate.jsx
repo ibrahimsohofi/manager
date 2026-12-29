@@ -10,7 +10,7 @@ import { useSession } from "../context/SessionContext";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 // Admin session of the suite: the password can be changed before the PIN is unlocked
-import { PasswordButton } from "./AuthGate";
+import { AccountButton, PasswordButton } from "./AuthGate";
 
 const MIN = 4;
 const MAX = 8;
@@ -124,6 +124,7 @@ const PreferenceToggles = () => {
       <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={t("common.theme")}>
         {theme === "dark" ? <Sun /> : <Moon />}
       </Button>
+      <AccountButton />
       <PasswordButton />
     </div>
   );

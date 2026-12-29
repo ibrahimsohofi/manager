@@ -2249,6 +2249,18 @@ html.help-open {
 }
 
 @media (max-width: 560px) {
+  /* Three pills (Identifiant · Mot de passe · Déconnexion) need their own row on a phone */
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+
+  .topbar-side {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px 10px;
+  }
+
   .clock {
     display: none;
   }
@@ -2475,6 +2487,17 @@ body.auth-locked {
   box-shadow: 0 40px 80px -32px rgba(2, 19, 39, 0.85);
 }
 
+/* SOHOFI BRICO logo at the top of the login card (public/sohofibrico_icon.webp) */
+.auth-logo {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(11, 34, 64, 0.08), 0 12px 24px -14px rgba(2, 19, 39, 0.55);
+}
+
 .auth-card-title {
   display: flex;
   align-items: center;
@@ -2486,6 +2509,11 @@ body.auth-locked {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--orange-deep);
+}
+
+/* Login card has no lead line any more: keep the fields away from the title */
+.auth-card-title + .auth-field {
+  margin-top: 22px;
 }
 
 .auth-dot {
@@ -2631,6 +2659,7 @@ body.auth-locked {
   appearance: none;
   border: 0;
   cursor: pointer;
+  white-space: nowrap;
   padding: 7px 12px;
   border-radius: 999px;
   background: rgba(2, 19, 39, 0.55);
@@ -2696,6 +2725,13 @@ body.auth-locked {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   text-align: start;
+}
+
+.password-hint {
+  margin: -6px 0 14px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
 }
 
 .password-actions {

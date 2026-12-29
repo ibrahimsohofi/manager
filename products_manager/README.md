@@ -79,10 +79,12 @@ and drugstores in Morocco.
 - The whole app sits behind the admin session of the suite (`shared/auth/index.cjs` at the repo
   root, cookie `sohofi_session`): `AuthGate.tsx` wraps `<App />` in `src/main.tsx` and renders
   nothing of the catalogue until `GET /api/auth/me` answers `authenticated: true`. Without a
-  session the login card is shown (`POST /api/auth/login` -> HttpOnly cookie, 7 days)
+  session the login card is shown (`POST /api/auth/login` -> HttpOnly cookie, 7 days) with the
+  SOHOFI BRICO logo
 - Once signed in, the navbar adds a **Mot de passe** button (change the password of the logged-in
-  account: `POST /api/auth/password`, current / new / confirm, 8 characters minimum, FR / AR) and
-  a **Déconnexion** button (`POST /api/auth/logout`)
+  account: `POST /api/auth/password`, current / new / confirm, 8 characters minimum, FR / AR), an
+  **Identifiant et mot de passe** button (login name + optional new password:
+  `POST /api/auth/credentials`, FR / AR) and a **Déconnexion** button (`POST /api/auth/logout`)
 - The auth routes are mounted on the products API (`/api/auth/*`), so the Vite proxy keeps the
   cookie first-party. Accounts live in `bricojamal.users` (`AUTH_DB_NAME` overrides); first boot
   creates `admin` with `ADMIN_PASSWORD` or a random password printed once in the API log; reset
@@ -167,7 +169,7 @@ products_manager/
 │   │   ├── ui/                    shadcn/ui primitives + LazyImage, Pagination,
 │   │   │                          Spinner, VirtualizedTable
 │   │   ├── Navbar.tsx             Top bar, search, language / theme / password / logout buttons
-│   │   ├── AuthGate.tsx           Admin login screen, useAuth(), PasswordButton/Dialog, LogoutButton
+│   │   ├── AuthGate.tsx           Admin login screen, useAuth(), Password/Account buttons + dialogs, LogoutButton
 │   │   ├── ProductTable.tsx       Main listing with sorting and bulk selection
 │   │   ├── ProductForm.tsx        Create / edit form (React Hook Form + Zod)
 │   │   ├── ProductHoverModal.tsx  Quick preview on hover
@@ -275,6 +277,7 @@ the batch and stock-changes helpers is unit-tested (`node --test tests/stockChan
 | `GET` | `/api/auth/me` | `{ authenticated, user? }` (`cache-control: no-store`) |
 | `POST` | `/api/auth/logout` | Clears the cookie |
 | `POST` | `/api/auth/password` | `{ currentPassword, newPassword }` -> `{ success }` (session required, 8 characters minimum) |
+| `POST` | `/api/auth/credentials` | `{ currentPassword, username?, newPassword? }` -> `{ success, user }` + fresh cookie (session required; login name 3-50 chars `A-Za-z0-9._@-`; optional new password, 8 chars minimum) |
 
 Environment: `ADMIN_PASSWORD` (first boot only), `AUTH_SECRET` (cookie signature, same value on
 the three APIs), `AUTH_DB_NAME` (database of the shared `users` table, default `bricojamal`).

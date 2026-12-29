@@ -202,8 +202,11 @@ signed, `HttpOnly` cookie (`sohofi_session`) valid on every port of the host.
   the `ADMIN_PASSWORD` environment variable; without it a random 16-character password is
   generated and **printed once in the API log** (`🔑 Generated admin password: …`). There is no
   hard-coded default password; write it down, then change it.
-- **Change it**: the **Mot de passe** button next to *Déconnexion* in the launcher and in each
-  app's header (products, sales, finance), or from a terminal:
+- **Change it**: next to *Déconnexion*, the **Mot de passe** button changes the password, and the
+  **Identifiant et mot de passe** button (*Identifiant* in the launcher; a user icon in each app's
+  header, products / sales / finance, also on the finance PIN screen) changes the login name and,
+  optionally, the password in the same dialog (the current password is always required; the
+  session is re-signed with the new name, so no re-login). Or from a terminal:
 
   ```bash
   bun scripts/set-admin-password.mjs                  # asks for the new password (hidden)
@@ -211,10 +214,12 @@ signed, `HttpOnly` cookie (`sohofi_session`) valid on every port of the host.
   echo "my-new-password" | bun scripts/set-admin-password.mjs
   ```
 
-  Minimum 8 characters. Existing sessions stay valid for 7 days.
+  Minimum 8 characters (login name: 3 to 50 characters, letters, digits, `.`, `_`, `@`, `-`).
+  Existing sessions stay valid for 7 days.
 - **Endpoints** (mounted on each of the three APIs, so `/api/auth/*` answers on every port):
   `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`,
-  `POST /api/auth/password`. Failed logins are throttled (10 per IP per 10 minutes).
+  `POST /api/auth/password`, `POST /api/auth/credentials`.
+  Failed logins are throttled (10 per IP per 10 minutes).
 - **Session secret**: `AUTH_SECRET` on the APIs; without it a shared development fallback is used
   so the three APIs accept each other's cookies on a fresh checkout. Set a real secret on a shop
   machine.
@@ -251,7 +256,8 @@ animated logo on its startup screen) that links to the three apps.
 - **Keyboard**: `1`, `2`, `3` (top row or numpad) open products, sales, finance.
 - **Admin session**: the launcher is the login screen of the suite (see
   [Admin login](#admin-login)). Once signed in, the top bar shows the account name with
-  **Mot de passe** (change the password) and **Déconnexion** (clears the shared cookie). In the
+  **Identifiant** (change the login name and the password), **Mot de passe** (password only) and
+  **Déconnexion** (clears the shared cookie). In the
   hosted preview (`scripts/preview-gateway.mjs`) the app tags open `/__switch/<app>` instead of
   their own port, and the online check is skipped (the gateway serves every app on one port).
 
@@ -488,8 +494,8 @@ rm -rf node_modules bun.lock && bun install
   front of a reverse proxy if they are exposed. The finance app keeps its own PIN lock on top.
 - Set `AUTH_SECRET` (same value on the three APIs) and `ADMIN_PASSWORD` (first boot only) in the
   environment on a shop machine; the first-boot password is random otherwise and printed once in
-  the API log. Change your password from the launcher (**Mot de passe**) or with
-  `bun scripts/set-admin-password.mjs`.
+  the API log. Change your login name and password from the launcher or any app header
+  (**Mot de passe** / **Identifiant et mot de passe**) or with `bun scripts/set-admin-password.mjs`.
 - `sales_manager/server` CORS is set to `origin: '*'` for development convenience.
   Restrict it in production.
 

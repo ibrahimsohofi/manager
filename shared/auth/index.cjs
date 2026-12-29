@@ -28,6 +28,10 @@ const DEFAULT_EMAIL = "admin@sohofi.local";
 // generated at random and printed once in the API log (the owner then changes it from the
 // launcher's "Mot de passe" dialog or with `bun scripts/set-admin-password.mjs`).
 const MIN_PASSWORD_LENGTH = 8;
+// Login name (username) rules for POST /api/auth/credentials.
+const MIN_USERNAME_LENGTH = 3;
+const MAX_USERNAME_LENGTH = 50;
+const USERNAME_PATTERN = /^[A-Za-z0-9._@-]+$/;
 const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
 /** Random password for the first boot (`ADMIN_PASSWORD` overrides it). */
@@ -378,6 +382,103 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     }
   };
 
+  /**
+   * POST /api/auth/credentials { currentPassword, username?, newPassword? }
+   * Changes the login name (username) and/or the password of the logged-in account. The session is
+   * re-signed with the new username so `/api/auth/me` keeps answering without a re-login.
+   */
+  const changeCredentials = async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const session = getSession(req);
+    if (!session) return res.status(401).json({ authenticated: false, error: "authentication_required" });
+
+    const currentPassword = String(req.body?.currentPassword ?? req.body?.current ?? "");
+    if (!currentPassword) return res.status(400).json({ error: "missing_password" });
+
+    const ip = clientIp(req);
+    if (tooManyAttempts(ip)) return res.status(429).json({ error: "too_many_attempts" });
+
+    const wantsUsername = req.body?.username !== undefined && req.body?.username !== null;
+    const requestedUsername = wantsUsername ? String(req.body.username).trim() : "";
+    const rawNewPassword = String(req.body?.newPassword ?? req.body?.next ?? "");
+    const newPassword = rawNewPassword === "" ? null : rawNewPassword;
+
+    if (wantsUsername) {
+      if (!requestedUsername) return res.status(400).json({ error: "missing_username" });
+      if (requestedUsername.length < MIN_USERNAME_LENGTH) {
+        return res.status(400).json({ error: "username_too_short", minLength: MIN_USERNAME_LENGTH });
+      }
+      if (requestedUsername.length > MAX_USERNAME_LENGTH) {
+        return res.status(400).json({ error: "username_too_long", maxLength: MAX_USERNAME_LENGTH });
+      }
+      if (!USERNAME_PATTERN.test(requestedUsername)) return res.status(400).json({ error: "invalid_username" });
+    }
+    if (newPassword !== null) {
+      if (newPassword.length < MIN_PASSWORD_LENGTH) {
+        return res.status(400).json({ error: "password_too_short", minLength: MIN_PASSWORD_LENGTH });
+      }
+      if (newPassword === currentPassword) return res.status(400).json({ error: "password_unchanged" });
+    }
+
+    try {
+      const [row] = await run(
+        `SELECT id, username, email, password_hash, first_name, last_name, role, is_active FROM ${table} WHERE id = ? LIMIT 1`,
+        [session.sub]
+      );
+      if (!row) return res.status(401).json({ authenticated: false, error: "authentication_required" });
+
+      const nextUsername = wantsUsername ? requestedUsername : row.username;
+      if (nextUsername === row.username && newPassword === null) {
+        return res.status(400).json({ error: "nothing_changed" });
+      }
+
+      const ok = await verifyPassword(currentPassword, row.password_hash);
+      if (!ok) {
+        noteFailure(ip);
+        return res.status(401).json({ error: "invalid_current_password" });
+      }
+
+      if (nextUsername !== row.username) {
+        const [taken] = await run(`SELECT id FROM ${table} WHERE username = ? AND id <> ? LIMIT 1`, [
+          nextUsername,
+          row.id,
+        ]);
+        if (taken) return res.status(409).json({ error: "username_taken" });
+      }
+
+      const sets = [];
+      const params = [];
+      if (nextUsername !== row.username) {
+        sets.push("username = ?");
+        params.push(nextUsername);
+      }
+      if (newPassword !== null) {
+        sets.push("password_hash = ?");
+        params.push(await hashPassword(newPassword));
+      }
+      sets.push("updated_at = CURRENT_TIMESTAMP");
+      params.push(row.id);
+      await run(`UPDATE ${table} SET ${sets.join(", ")} WHERE id = ?`, params);
+      attempts.delete(ip);
+
+      const user = publicUser({ ...row, username: nextUsername });
+      const token = sign(
+        { sub: user.id, username: user.username, role: user.role, exp: Date.now() + SESSION_TTL_SECONDS * 1000 },
+        hmacSecret
+      );
+      res.setHeader("Set-Cookie", cookieHeader(req, token));
+      log(
+        nextUsername !== row.username
+          ? `🔐 Login name changed: account #${row.id} is now "${nextUsername}"`
+          : `🔐 Credentials updated for account #${row.id}`
+      );
+      return res.json({ success: true, authenticated: true, user });
+    } catch (error) {
+      log(`⚠️  credentials change failed: ${error.message}`);
+      return res.status(503).json({ error: "auth_unavailable" });
+    }
+  };
+
   /** Middleware: 401 unless a valid session cookie is present (available for API protection). */
   const requireAuth = (req, res, next) => {
     if (getSession(req)) return next();
@@ -389,6 +490,7 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     me,
     logout,
     changePassword,
+    changeCredentials,
     requireAuth,
     getSession,
     ensureAdmin,
@@ -396,11 +498,13 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     verifyPassword,
     COOKIE_NAME,
     MIN_PASSWORD_LENGTH,
+    MIN_USERNAME_LENGTH,
   };
 };
 
 /**
- * Express adapter: mounts /api/auth/login, /api/auth/me, /api/auth/logout, /api/auth/password.
+ * Express adapter: mounts /api/auth/login, /api/auth/me, /api/auth/logout, /api/auth/password
+ * and /api/auth/credentials.
  * @param {object} app - express app (or router)
  * @param {{prefix?: string, auth: ReturnType<typeof createAuth>}} options
  */
@@ -409,6 +513,7 @@ const mountAuth = (app, { prefix = "/api/auth", auth }) => {
   app.get(`${prefix}/me`, auth.me);
   app.post(`${prefix}/logout`, auth.logout);
   app.post(`${prefix}/password`, auth.changePassword);
+  app.post(`${prefix}/credentials`, auth.changeCredentials);
 };
 
 module.exports = {
