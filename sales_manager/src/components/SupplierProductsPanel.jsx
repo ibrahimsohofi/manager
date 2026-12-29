@@ -53,8 +53,11 @@ function ProductsSkeleton() {
  * @param {{supplier: {id: number|string, name: string}}} props
  */
 export default function SupplierProductsPanel({ supplier }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tr = useCallback((key, options) => t(`supplierProducts.${key}`, options), [t]);
+  const isAr = i18n.language === "ar";
+  const categoryLabel = (category) =>
+    isAr ? category.name_ar || category.name : category.name_fr || category.name;
 
   const [list, setList] = useState({ status: "loading", items: [], error: "" });
   const [categories, setCategories] = useState([]);
@@ -239,7 +242,7 @@ export default function SupplierProductsPanel({ supplier }) {
                 <option value="">{tr("fields.categoryNone")}</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.name_ar || category.name}
+                    {categoryLabel(category)}
                   </option>
                 ))}
               </select>
