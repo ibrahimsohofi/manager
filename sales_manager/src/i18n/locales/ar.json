@@ -19,7 +19,8 @@
     "carnet": "الكُنّاش",
     "finances": "المالية",
     "financesHint": "يفتح تطبيق المالية في علامة تبويب جديدة (محمي برمز PIN)",
-    "bills": "وصولات"
+    "bills": "وصولات",
+    "purchaseRequests": "طلبات الشراء"
   },
   "shell": {
     "shop": {
@@ -2093,7 +2094,8 @@
       "empty": "لا توجد طلبات بعد.",
       "emptyHint": "أعدّ قائمة المنتجات المطلوب شراؤها، صدّرها إلى Excel وأرسلها للمورّد.",
       "linesItems": "{{lines}} سطر · {{items}} قطعة",
-      "total": "المجموع {{total}}"
+      "total": "المجموع {{total}}",
+      "searchPlaceholder": "ابحث عن طلب (مرجع، مورّد)…"
     },
     "confirmDelete": {
       "title": "حذف الطلب {{reference}}؟",
@@ -2130,6 +2132,7 @@
       "items": "القطع",
       "lines": "الأسطر",
       "notes": "ملاحظة"
-    }
+    },
+    "title": "طلبات الشراء"
   }
 }

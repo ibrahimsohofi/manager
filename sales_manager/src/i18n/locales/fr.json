@@ -19,7 +19,8 @@
     "carnet": "Carnet",
     "finances": "Finances",
     "financesHint": "Ouvre l'application Finances dans un nouvel onglet (protégée par code PIN)",
-    "bills": "Bons"
+    "bills": "Bons",
+    "purchaseRequests": "Demandes d'achat"
   },
   "shell": {
     "shop": {
@@ -1997,7 +1998,8 @@
       "empty": "Aucune demande pour le moment.",
       "emptyHint": "Composez la liste des produits à acheter, exportez-la en Excel et envoyez-la au fournisseur.",
       "linesItems": "{{lines}} ligne(s) · {{items}} article(s)",
-      "total": "Total {{total}}"
+      "total": "Total {{total}}",
+      "searchPlaceholder": "Rechercher une demande (référence, fournisseur)…"
     },
     "confirmDelete": {
       "title": "Supprimer la demande {{reference}} ?",
@@ -2034,6 +2036,7 @@
       "items": "Articles",
       "lines": "Lignes",
       "notes": "Remarque"
-    }
+    },
+    "title": "Demandes d'achat"
   }
 }

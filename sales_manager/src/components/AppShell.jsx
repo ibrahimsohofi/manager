@@ -9,6 +9,7 @@ import {
   ClipboardList,
   ExternalLink,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   LayoutGrid,
@@ -66,6 +67,13 @@ const GROUPS = [
     items: [
       { id: "customers", to: "/customers", icon: Users, label: "nav.customers", prefix: ["/customers", "/customer-wishlist"] },
       { id: "suppliers", to: "/suppliers", icon: Truck, label: "nav.suppliers", prefix: ["/suppliers"] },
+      {
+        id: "purchase-requests",
+        to: "/purchase-requests",
+        icon: FileSpreadsheet,
+        label: "nav.purchaseRequests",
+        prefix: ["/purchase-requests"],
+      },
       { id: "carnet", to: "/carnet", icon: NotebookPen, label: "nav.carnet", prefix: ["/carnet"] },
     ],
   },
