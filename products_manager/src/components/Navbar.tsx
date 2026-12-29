@@ -9,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeToggle } from "./theme-toggle";
+import { LogoutButton } from "./AuthGate";
 import { Link } from "react-router-dom";
 
 export function Navbar() {
@@ -63,6 +64,8 @@ export function Navbar() {
 
             <ThemeToggle />
             <LanguageSwitcher />
+            {/* Admin session of the suite (login gate in main.tsx) */}
+            <LogoutButton className="text-white/80 hover:bg-white/10 hover:text-white" />
           </div>
         </div>
 

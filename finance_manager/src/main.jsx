@@ -6,13 +6,17 @@ import "./index.css";
 import App from "./App";
 import { PreferencesProvider } from "./context/PreferencesContext";
 import { SessionProvider } from "./context/SessionContext";
+import AuthGate from "./components/AuthGate";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
       <PreferencesProvider>
         <SessionProvider>
-          <App />
+          {/* Admin session of the suite: login screen until /api/auth/me answers */}
+          <AuthGate app="finance">
+            <App />
+          </AuthGate>
         </SessionProvider>
       </PreferencesProvider>
     </BrowserRouter>

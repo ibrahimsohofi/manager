@@ -10,6 +10,8 @@ const mysql = require("mysql2/promise");
 const {createSaleBatchHandler, ensureIntegrationTables} = require("./integration/saleBatch");
 // Row mapping / query parsing for GET /api/integration/stock-changes (pure, unit-tested)
 const {parseSince, parseLimit, toStockChanges, summarizeChanges} = require("./integration/stockChanges");
+// Admin session shared with sales_manager / finance_manager / launcher (see shared/auth/index.cjs)
+const {createAuth, mountAuth} = require("../../shared/auth/index.cjs");
 
 dotenv.config();
 
@@ -222,6 +224,13 @@ const initializeDatabase = async () => {
     `);
 
 
+        // Supplier link of the products (non-blocking)
+        try {
+            await ensureProductSupplierLink();
+        } catch (supplierLinkError) {
+            console.error('Supplier link setup failed:', supplierLinkError.message);
+        }
+
         // Purchase spending log (non-blocking: a failure here must not stop the API)
         try {
             await ensurePurchaseTracking();
@@ -240,6 +249,34 @@ const initializeDatabase = async () => {
     } catch (error) {
         console.error('Error initializing database:', error);
         throw error;
+    }
+};
+
+// =============================================================================
+// SUPPLIER LINK OF A PRODUCT
+// A product added from the sales_manager supplier page (POST /api/products with supplier_id)
+// keeps the supplier of the sales database: `products.supplier` holds the name (shown everywhere),
+// `products.supplier_id` the id of that supplier so a supplier can list its own products
+// (GET /api/products?supplierId=<id>). Added once, never throws (the API still starts without it).
+const ensureProductSupplierLink = async () => {
+    try {
+        const [columns] = await pool.execute(
+            `SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'supplier_id'`
+        );
+        if (Number(columns[0]?.n) === 0) {
+            await pool.execute("ALTER TABLE products ADD COLUMN supplier_id INT NULL AFTER supplier");
+            console.log('products.supplier_id column added');
+        }
+        const [indexes] = await pool.execute(
+            `SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND INDEX_NAME = 'idx_products_supplier_id'`
+        );
+        if (Number(indexes[0]?.n) === 0) {
+            await pool.execute("CREATE INDEX idx_products_supplier_id ON products (supplier_id)");
+        }
+    } catch (error) {
+        console.error('products.supplier_id setup failed:', error.message);
     }
 };
 
@@ -331,6 +368,19 @@ const dbQuery = {
         }
     }
 };
+
+// ---------------------------------------------------------------- admin session --
+// One cookie for the whole suite (`sohofi_session`), account rows in bricojamal.users
+// (AUTH_DB_NAME overrides the database). Mounted here so the UI can call /api/auth/* on its
+// own origin: Vite proxies /api to this API.
+const authUsersTable = `${(process.env.AUTH_DB_NAME || "bricojamal").replace(/[^A-Za-z0-9_]/g, "")}.users`;
+const auth = createAuth({
+    query: (sql, params = []) => pool.execute(sql, params),
+    usersTable: authUsersTable,
+    secret: process.env.AUTH_SECRET,
+    log: (message) => console.log(message),
+});
+mountAuth(app, {auth});
 
 // Sanitise the values sent by the inventory form (strings, empty inputs): optional text
 // columns must become NULL instead of '' and numbers must fall back to a safe default.
@@ -460,8 +510,12 @@ app.get("/api/products", async (req, res) => {
             limit = "50",
             sortBy = "created_at",
             sortOrder = "DESC",
-            stockStatus = "all"
+            stockStatus = "all",
+            supplierId,
+            supplier_id
         } = req.query;
+        // Supplier filter: id of the supplier in the sales database (products.supplier_id)
+        const supplierIdFilter = cleanInt(supplierId ?? supplier_id);
 
         const pageNum = Math.max(1, parseInt(page));
         const limitNum = Math.min(100, Math.max(1, parseInt(limit))); // Max 100 items per page
@@ -525,6 +579,14 @@ app.get("/api/products", async (req, res) => {
                 params.push(searchParam, searchParam, searchParam, searchParam, searchParam, searchParam, searchParam);
                 countParams.push(searchParam, searchParam, searchParam, searchParam, searchParam, searchParam, searchParam);
             });
+        }
+
+        // Add supplier filter (a supplier page lists its own products)
+        if (supplierIdFilter !== null) {
+            baseQuery += " AND p.supplier_id = ?";
+            countQuery += " AND p.supplier_id = ?";
+            params.push(supplierIdFilter);
+            countParams.push(supplierIdFilter);
         }
 
         // Add category filter
@@ -615,8 +677,10 @@ app.post("/api/products", async (req, res) => {
             min_stock_level,
             image_url,
             supplier,
+            supplier_id,
             sku,
-            barcode
+            barcode,
+            unit
         } = req.body;
 
         const nextName = cleanText(name);
@@ -624,9 +688,14 @@ app.post("/api/products", async (req, res) => {
             return res.status(400).json({success: false, error: "Product name is required"});
         }
 
+        // Supplier of the sales database (suppliers page -> "Ajouter un produit"): the id links the
+        // product to its supplier (GET /api/products?supplierId=), the name is what the UI shows.
+        const nextSupplier = cleanText(supplier);
+        const nextSupplierId = cleanInt(supplier_id);
+
         const result = await dbQuery.execute(`
-      INSERT INTO products (name, description, category_id, purchase_price, selling_price, remaining_stock, min_stock_level, image_url, supplier, sku, barcode)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO products (name, description, category_id, purchase_price, selling_price, remaining_stock, min_stock_level, image_url, supplier, supplier_id, sku, barcode, unit)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
             nextName,
             description ?? null,
@@ -636,9 +705,11 @@ app.post("/api/products", async (req, res) => {
             cleanInt(remaining_stock, 0),
             cleanInt(min_stock_level, 10),
             cleanText(image_url),
-            cleanText(supplier),
+            nextSupplier,
+            nextSupplierId,
             cleanText(sku),
             cleanText(barcode),
+            cleanText(unit) || 'piece',
         ]);
 
         const insertId = result.insertId;
@@ -1694,6 +1765,8 @@ app.get("/api/integration/low-stock", async (req, res) => {
 
             if (useDatabase) {
                 await initializeDatabase();
+                // First boot: create the default admin account (admin / ADMIN_PASSWORD or admin123)
+                await auth.ensureAdmin({password: process.env.ADMIN_PASSWORD || undefined});
             }
 
             // Health check: single route registered above (`/api/health`).

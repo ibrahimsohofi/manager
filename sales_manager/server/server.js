@@ -14,7 +14,16 @@ import carnetRoutes from './routes/carnet.js';
 import remoteScannerRoutes from './routes/remoteScanner.js';
 import invoiceRoutes from './routes/invoices.js';
 import settingsRoutes from './routes/settings.js';
+// "Bon" (bill) document: logo, date, optional client, lines, total, items / lines counters
+import billRoutes from './routes/bills.js';
+// Supplier "Demande d'achat": Excel export (supplier fills the prices) + import back
+import purchaseRequestRoutes from './routes/purchaseRequests.js';
 import { startScannerHttps } from './utils/lanHttps.js';
+// Admin session shared with products_manager / finance_manager / launcher (see shared/auth/index.cjs)
+import authModule from '../../shared/auth/index.cjs';
+import { databaseReady, pool } from './config/database.js';
+
+const { createAuth, mountAuth } = authModule;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,6 +47,18 @@ app.use((req, res, next) => {
 });
 
 // Routes
+// Admin login: one cookie (`sohofi_session`) valid for every app of the suite.
+const auth = createAuth({
+  query: (sql, params = []) => pool.execute(sql, params),
+  usersTable: `${(process.env.AUTH_DB_NAME || 'bricojamal').replace(/[^A-Za-z0-9_]/g, '')}.users`,
+  secret: process.env.AUTH_SECRET,
+  log: (message) => console.log(message),
+});
+mountAuth(app, { auth });
+databaseReady
+  .then(() => auth.ensureAdmin({ password: process.env.ADMIN_PASSWORD || undefined }))
+  .catch(() => {});
+
 app.use('/api/sales', salesRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/customers', customerRoutes);
@@ -51,6 +72,10 @@ app.use('/api/carnet', carnetRoutes);
 app.use('/api/remote-scanner', remoteScannerRoutes);
 // VIP "Pro Bill": invoice retry / reprint + shop details printed on the invoice (VIP_INVOICE_PLAN.md)
 app.use('/api/invoices', invoiceRoutes);
+// "Bon" (bill) documents, saved in the sales database
+app.use('/api/bills', billRoutes);
+// Supplier purchase requests (Excel file the supplier fills with prices, then imported back)
+app.use('/api/purchase-requests', purchaseRequestRoutes);
 app.use('/api/settings', settingsRoutes);
 
 // Phone scanner page, opened on the phone at https://<laptop-ip>:3443/phone/

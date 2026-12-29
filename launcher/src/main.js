@@ -1,4 +1,5 @@
-import { APPS, quickLinkUrl } from "./apps.js";
+import { APPS, PREVIEW_GATEWAY, quickLinkUrl } from "./apps.js";
+import { currentUser, fetchSession, logout, mountAuthGate } from "./auth.js";
 import { buildHelp, fillHelp, renderHelpStatus, toggleHelp } from "./help.js";
 import { MESSAGES } from "./i18n.js";
 import { APP_ICONS, ARROW_ICON, QUICK_ICONS } from "./icons.js";
@@ -232,6 +233,13 @@ async function isReachable(url) {
 /** One check at a time: a second caller gets the running promise instead of starting a new round. */
 function checkAll() {
   if (inflight) return inflight;
+  // Preview gateway: the apps live behind /__switch, there is nothing to ping.
+  if (PREVIEW_GATEWAY) {
+    for (const app of APPS) state.status[app.id] = "online";
+    state.lastChecked = new Date();
+    applyStatus();
+    return Promise.resolve();
+  }
   inflight = Promise.all(
     APPS.map(async (app) => {
       state.status[app.id] = (await isReachable(app.url)) ? "online" : "offline";
@@ -308,32 +316,71 @@ function onKeyDown(event) {
 
 /* ---------- Boot ---------- */
 
-buildTags();
-buildHelp({ messages, onRecheck: recheckFromHelp });
-fillTexts();
+let started = false;
 
-// Startup screen: the animated SOHOFI BRICO logo stays while the first check pings the three apps,
-// then fades out (a click or a key press skips it; SPLASH_MAX_MS guarantees it never blocks the page).
-const splash = mountBootSplash();
-const splashStart = performance.now();
-window.setTimeout(() => splash.dismiss(), SPLASH_MAX_MS);
-checkAll().finally(() => {
-  const waited = performance.now() - splashStart;
-  window.setTimeout(() => splash.dismiss(), Math.max(0, SPLASH_MIN_MS - waited));
-});
+/** The launcher itself: only mounted once the admin session is confirmed. */
+function startLauncher() {
+  if (started) return;
+  started = true;
 
-for (const button of document.querySelectorAll("[data-lang]")) {
-  button.addEventListener("click", () => setLang(button.dataset.lang));
+  buildTags();
+  buildHelp({ messages, onRecheck: recheckFromHelp });
+  mountSignOut();
+  fillTexts();
+
+  // Startup screen: the animated SOHOFI BRICO logo stays while the first check pings the three apps,
+  // then fades out (a click or a key press skips it; SPLASH_MAX_MS guarantees it never blocks the page).
+  const splash = mountBootSplash();
+  const splashStart = performance.now();
+  window.setTimeout(() => splash.dismiss(), SPLASH_MAX_MS);
+  checkAll().finally(() => {
+    const waited = performance.now() - splashStart;
+    window.setTimeout(() => splash.dismiss(), Math.max(0, SPLASH_MIN_MS - waited));
+  });
+
+  for (const button of document.querySelectorAll("[data-lang]")) {
+    button.addEventListener("click", () => setLang(button.dataset.lang));
+  }
+  document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkAll();
+  });
+  // Coming back with the browser "Back" button (bfcache): reset the pressed tag and refresh statuses.
+  window.addEventListener("pageshow", () => {
+    for (const el of document.querySelectorAll(".is-pressed")) el.classList.remove("is-pressed");
+    checkAll();
+  });
+
+  setInterval(checkAll, PING_INTERVAL_MS);
+  setInterval(tickClock, 15000);
 }
-document.addEventListener("keydown", onKeyDown);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) checkAll();
-});
-// Coming back with the browser "Back" button (bfcache): reset the pressed tag and refresh statuses.
-window.addEventListener("pageshow", () => {
-  for (const el of document.querySelectorAll(".is-pressed")) el.classList.remove("is-pressed");
-  checkAll();
-});
 
-setInterval(checkAll, PING_INTERVAL_MS);
-setInterval(tickClock, 15000);
+/** "Déconnexion" in the top bar: clears the shared cookie and comes back to the login screen. */
+function mountSignOut() {
+  const side = document.querySelector(".topbar-side");
+  if (!side || side.querySelector(".signout")) return;
+  const wrap = document.createElement("div");
+  wrap.className = "signout";
+  const name = document.createElement("span");
+  name.className = "signout-user";
+  name.textContent = currentUser()?.name || currentUser()?.username || "";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "signout-btn";
+  button.dataset.i18n = "auth.signOut";
+  button.addEventListener("click", () => {
+    button.disabled = true;
+    logout();
+  });
+  wrap.append(name, button);
+  side.append(wrap);
+}
+
+// Admin gate first: without a valid session the tags are never built (nothing to click through).
+fetchSession().then((user) => {
+  if (user) {
+    startLauncher();
+    return;
+  }
+  mountAuthGate({ onAuthenticated: () => startLauncher() });
+});

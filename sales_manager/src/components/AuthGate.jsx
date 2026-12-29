@@ -1,0 +1,345 @@
+// Admin gate of the suite (same cookie as products_manager / finance_manager / launcher).
+// The app renders nothing of its pages before the session is confirmed:
+//   checking -> "Vérification de la session…" card
+//   out      -> login form (POST /api/auth/login -> HttpOnly cookie `sohofi_session`)
+//   in       -> children + `useAuth()` for the logout button in the shell
+// Calls are relative (`/api/auth/*`) so the Vite dev server proxies them to the API on the same
+// origin: the cookie is always first-party.
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { AlertTriangle, Eye, EyeOff, Loader2, LogOut, Lock, ShieldCheck, User } from "lucide-react";
+import { cn } from "../lib/utils";
+
+const AUTH_BASE = "/api/auth";
+
+const COPY = {
+  fr: {
+    dir: "ltr",
+    brand: "SOHOFI BRICO",
+    badge: "Espace administrateur",
+    modules: ["Produits & stock", "Caisse & ventes", "Finances"],
+    app: { sales: "Caisse & ventes", products: "Produits & stock", finance: "Finances", launcher: "Accueil" },
+    title: "Connexion administrateur",
+    lead: "Une seule session pour les trois applications SOHOFI BRICO.",
+    username: "Identifiant",
+    usernamePlaceholder: "admin",
+    password: "Mot de passe",
+    passwordPlaceholder: "••••••••",
+    submit: "Se connecter",
+    submitting: "Connexion…",
+    checking: "Vérification de la session…",
+    logout: "Déconnexion",
+    securedBy: "Accès réservé à l'administrateur du magasin.",
+    errors: {
+      invalid_credentials: "Identifiant ou mot de passe incorrect.",
+      account_disabled: "Ce compte est désactivé.",
+      too_many_attempts: "Trop de tentatives. Réessayez dans quelques minutes.",
+      missing_credentials: "Saisissez l'identifiant et le mot de passe.",
+      network: "Impossible de joindre le serveur. Vérifiez que l'API est démarrée.",
+      generic: "Connexion impossible pour le moment.",
+    },
+  },
+  ar: {
+    dir: "rtl",
+    brand: "SOHOFI BRICO",
+    badge: "فضاء المدير",
+    modules: ["المنتجات والمخزون", "الصندوق والمبيعات", "المالية"],
+    app: { sales: "الصندوق والمبيعات", products: "المنتجات والمخزون", finance: "المالية", launcher: "الرئيسية" },
+    title: "تسجيل دخول المدير",
+    lead: "جلسة واحدة لتطبيقات SOHOFI BRICO الثلاثة.",
+    username: "المعرّف",
+    usernamePlaceholder: "admin",
+    password: "كلمة المرور",
+    passwordPlaceholder: "••••••••",
+    submit: "تسجيل الدخول",
+    submitting: "جارٍ تسجيل الدخول…",
+    checking: "جارٍ التحقق من الجلسة…",
+    logout: "تسجيل الخروج",
+    securedBy: "الدخول مخصص لمدير المحل.",
+    errors: {
+      invalid_credentials: "المعرّف أو كلمة المرور غير صحيحة.",
+      account_disabled: "هذا الحساب معطّل.",
+      too_many_attempts: "محاولات كثيرة. أعد المحاولة بعد بضع دقائق.",
+      missing_credentials: "أدخل المعرّف وكلمة المرور.",
+      network: "تعذّر الوصول إلى الخادم. تأكد من تشغيل الـ API.",
+      generic: "تعذّر تسجيل الدخول حالياً.",
+    },
+  },
+};
+
+/** Language of the login screen = the language stored by the app (document.documentElement.lang). */
+export const authLang = () =>
+  (typeof document !== "undefined" && document.documentElement.lang === "ar") ? "ar" : "fr";
+
+const AuthContext = createContext({ user: null, logout: async () => {} });
+
+export const useAuth = () => useContext(AuthContext);
+
+const postJson = async (path, body) => {
+  let response;
+  try {
+    response = await fetch(`${AUTH_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    const error = new Error("network");
+    error.code = "network";
+    throw error;
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+  return { response, data };
+};
+
+/** The navy cover of the account book: brand, module list, app badge. */
+export const AuthCover = ({ app = "sales", lang, className }) => {
+  const t = COPY[lang] || COPY.fr;
+  return (
+    <div
+      className={cn(
+        "relative isolate flex flex-col justify-between overflow-hidden rounded-2xl bg-[#07294d] p-8 text-white/80 sm:p-10",
+        className,
+      )}
+    >
+      {/* hairline frames + orange spine, same grammar as the finance cover */}
+      <div aria-hidden className="pointer-events-none absolute inset-3 rounded-sm border border-white/10" />
+      <div aria-hidden className="pointer-events-none absolute inset-[18px] rounded-sm border border-[#f76b03]/25" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 w-1.5 bg-[#f76b03]" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.10)_1px,transparent_0)] [background-size:22px_22px]"
+      />
+
+      <div className="relative flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-[#f76b03]">
+        <span className="h-px w-8 bg-[#f76b03]/60" />
+        <span>{t.badge}</span>
+      </div>
+
+      <div className="relative mt-10 lg:mt-0">
+        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.32em] text-white/50">{t.app[app]}</p>
+        <h1 className="mt-2 font-display text-5xl italic leading-[0.95] text-white [text-shadow:0_1px_0_rgba(0,0,0,0.45)] sm:text-6xl">
+          SOHOFI <span className="text-[#f76b03]">BRICO</span>
+        </h1>
+        <p className="mt-3 max-w-xs text-sm text-white/65">{t.lead}</p>
+        <ul className="mt-6 flex flex-wrap gap-2 text-[0.7rem] font-semibold">
+          {t.modules.map((label) => (
+            <li key={label} className="rounded-full bg-white/10 px-3 py-1 text-white/80 ring-1 ring-inset ring-white/15">
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <p className="relative mt-10 flex items-center gap-2 text-xs text-white/50 lg:mt-0">
+        <ShieldCheck className="size-4 text-[#f76b03]" />
+        {t.securedBy}
+      </p>
+    </div>
+  );
+};
+
+/** Login form: the only thing rendered once the session is missing. */
+const LoginForm = ({ app, onSuccess }) => {
+  const lang = authLang();
+  const t = COPY[lang] || COPY.fr;
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!username.trim() || !password) {
+      setError(t.errors.missing_credentials);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { response, data } = await postJson("/login", { username: username.trim(), password });
+      if (response.ok && data?.user) {
+        onSuccess(data.user);
+        return;
+      }
+      setError(t.errors[data?.error] || t.errors.generic);
+    } catch {
+      setError(t.errors.network);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      noValidate
+      dir={t.dir}
+      className="relative w-full rounded-2xl border border-white/10 bg-background p-7 text-foreground shadow-[0_30px_70px_-30px_rgba(3,20,42,0.8)] sm:p-8"
+    >
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-brand">
+        <Lock className="size-4" />
+        {t.title}
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
+
+      <div className="mt-6 space-y-4">
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t.username}
+          </span>
+          <span className="relative block">
+            <User className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              dir="ltr"
+              placeholder={t.usernamePlaceholder}
+              className="w-full rounded-lg border border-input bg-background py-2.5 pe-3 ps-9 text-sm font-medium outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+            />
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t.password}
+          </span>
+          <span className="relative block">
+            <Lock className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+            <input
+              type={show ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              dir="ltr"
+              placeholder={t.passwordPlaceholder}
+              className="w-full rounded-lg border border-input bg-background py-2.5 pe-10 ps-9 text-sm font-medium outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+            />
+            <button
+              type="button"
+              onClick={() => setShow((value) => !value)}
+              aria-label={show ? "hide password" : "show password"}
+              className="absolute inset-y-0 end-2 my-auto inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+            >
+              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </span>
+        </label>
+      </div>
+
+      {error ? (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-bold text-brand-foreground shadow-sm transition hover:brightness-110 disabled:opacity-60"
+      >
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
+        {busy ? t.submitting : t.submit}
+      </button>
+    </form>
+  );
+};
+
+/**
+ * @param {{app?: "sales"|"products"|"finance"|"launcher", children: React.ReactNode}} props
+ */
+export default function AuthGate({ app = "sales", children }) {
+  const [state, setState] = useState({ status: "checking", user: null });
+
+  const check = useCallback(async () => {
+    try {
+      const response = await fetch(`${AUTH_BASE}/me`, { cache: "no-store" });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.authenticated) {
+        setState({ status: "in", user: data.user });
+        return;
+      }
+    } catch {
+      // API down / offline: fall through to the login form (the error explains it)
+    }
+    setState({ status: "out", user: null });
+  }, []);
+
+  useEffect(() => {
+    check();
+  }, [check]);
+
+  const logout = useCallback(async () => {
+    try {
+      await postJson("/logout");
+    } catch {
+      // the cookie is HttpOnly: clearing it is the server's job, ignore a network blip
+    }
+    setState({ status: "out", user: null });
+  }, []);
+
+  if (state.status === "in") {
+    return <AuthContext.Provider value={{ user: state.user, logout }}>{children}</AuthContext.Provider>;
+  }
+
+  const lang = authLang();
+  const t = COPY[lang] || COPY.fr;
+
+  return (
+    <div dir={t.dir} className="min-h-screen bg-[#061f3a] px-4 py-6 sm:px-6 lg:px-10">
+      <div className="mx-auto grid min-h-[calc(100vh-3rem)] w-full max-w-5xl items-center gap-6 lg:grid-cols-[1.1fr_minmax(0,25rem)]">
+        <AuthCover app={app} lang={lang} className="min-h-[15rem]" />
+        {state.status === "checking" ? (
+          <div className="relative w-full rounded-2xl border border-white/10 bg-background p-8 text-foreground shadow-[0_30px_70px_-30px_rgba(3,20,42,0.8)]">
+            <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              {t.checking}
+            </div>
+            <div className="mt-6 space-y-3" aria-hidden="true">
+              <div className="h-10 animate-pulse rounded-lg bg-secondary" />
+              <div className="h-10 animate-pulse rounded-lg bg-secondary" />
+              <div className="h-11 animate-pulse rounded-lg bg-secondary" />
+            </div>
+          </div>
+        ) : (
+          <LoginForm app={app} onSuccess={(user) => setState({ status: "in", user })} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Logout button used by the shell (icon only, usable on the navy sidebar and the mobile bar). */
+export const LogoutButton = ({ className, label, tone = "paper" }) => {
+  const { logout } = useAuth();
+  const t = COPY[authLang()] || COPY.fr;
+  return (
+    <button
+      type="button"
+      onClick={logout}
+      title={label || t.logout}
+      aria-label={label || t.logout}
+      className={cn(
+        "inline-flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4",
+        tone === "cloth"
+          ? "text-white/75 hover:bg-white/10 hover:text-white"
+          : "text-foreground/75 hover:bg-secondary/80 hover:text-foreground",
+        className,
+      )}
+    >
+      <LogOut />
+    </button>
+  );
+};

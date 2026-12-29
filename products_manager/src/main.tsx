@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from './components/theme-provider'
+import AuthGate from './components/AuthGate'
 import App from './App.tsx'
 import './i18n'
 import './index.css'
@@ -27,7 +28,10 @@ createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ThemeProvider defaultTheme="system" storageKey="droguerie-theme">
-          <App />
+          {/* Admin session of the suite: login screen until /api/auth/me answers */}
+          <AuthGate app="products">
+            <App />
+          </AuthGate>
         </ThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>

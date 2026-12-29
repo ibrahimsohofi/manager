@@ -8,6 +8,7 @@ import {
   useParams,
 } from "react-router-dom";
 import AppShell from "./components/AppShell.jsx";
+import Bills from "./components/Bills.jsx";
 import Carnet from "./components/Carnet.jsx";
 import CarnetPerson from "./components/CarnetPerson.jsx";
 import CustomerDetails from "./components/CustomerDetails.jsx";
@@ -18,6 +19,7 @@ import Estimates from "./components/Estimates.jsx";
 import Inventory from "./components/Inventory.jsx";
 import Invoices from "./components/Invoices.jsx";
 import OutOfStock from "./components/OutOfStock.jsx";
+import PurchaseRequests from "./components/PurchaseRequests.jsx";
 import QrLabels from "./components/QrLabels.jsx";
 import QrSale from "./components/QrSale.jsx";
 import Reports from "./components/Reports.jsx";
@@ -99,6 +101,8 @@ function App() {
         />
         <Route path="/estimates" element={<Estimates />} />
         <Route path="/invoices" element={<Invoices />} />
+        {/* "Bon" (bill): logo, date, optional client, lines, total + items / lines counters */}
+        <Route path="/bills" element={<Bills />} />
         <Route path="/qr-sale" element={<QrSale />} />
         <Route path="/qr-labels" element={<QrLabels />} />
         <Route path="/inventory" element={<Inventory />} />
@@ -116,6 +120,8 @@ function App() {
           element={<CustomerWishlistRedirect />}
         />
         <Route path="/suppliers" element={<Suppliers />} />
+        {/* Supplier "Demande d'achat": Excel export the supplier fills with prices, then import back */}
+        <Route path="/purchase-requests" element={<PurchaseRequests />} />
         {/* Supplier operations (purchase, payment, or return) as a full page */}
         <Route
           path="/suppliers/:supplierId/notes"

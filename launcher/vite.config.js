@@ -180,9 +180,17 @@ export default defineConfig({
     port: 5170,
     strictPort: true,
     allowedHosts: true,
+    // Admin login of the suite (src/auth.js -> /api/auth/*): the products API mounts the shared
+    // auth routes (shared/auth/index.cjs). Proxied so the cookie stays first-party.
+    proxy: {
+      "/api": { target: process.env.PRODUCTS_API_URL || "http://localhost:5000", changeOrigin: true },
+    },
   },
   preview: {
     port: 5170,
     strictPort: true,
+    proxy: {
+      "/api": { target: process.env.PRODUCTS_API_URL || "http://localhost:5000", changeOrigin: true },
+    },
   },
 });

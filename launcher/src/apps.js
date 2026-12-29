@@ -11,12 +11,20 @@ const { protocol, hostname } = window.location;
 // Hosted previews put the port in the subdomain ("5170-abc.preview.host") instead of after ":".
 const portSubdomain = /^\d{2,5}-(.+)$/.exec(hostname);
 
+// Same preview gateway (scripts/preview-gateway.mjs): one port serves the three apps and injects a
+// small switcher pill (#same-preview-switch). When it is there, the launcher opens an app through
+// /__switch/<id> instead of its own port, and never pings those URLs (a ping would switch app).
+export const PREVIEW_GATEWAY = Boolean(document.getElementById("same-preview-switch"));
+
 function appUrl(override, port) {
   if (override) return override.replace(/\/+$/, "");
   const scheme = protocol === "https:" ? "https:" : "http:";
   if (portSubdomain) return `${scheme}//${port}-${portSubdomain[1]}`;
   return `${scheme}//${hostname || "localhost"}:${port}`;
 }
+
+/** Where the launcher opens an app: the gateway switch in preview, the app's own port on the shop LAN. */
+const launchUrl = (id, override, port) => (PREVIEW_GATEWAY ? `/__switch/${id}` : appUrl(override, port));
 
 export const APPS = [
   {
@@ -25,7 +33,7 @@ export const APPS = [
     port: 5173,
     apiPort: 5000,
     folder: "products_manager",
-    url: appUrl(import.meta.env.VITE_PRODUCTS_URL, 5173),
+    url: launchUrl("products", import.meta.env.VITE_PRODUCTS_URL, 5173),
   },
   {
     id: "sales",
@@ -33,7 +41,7 @@ export const APPS = [
     port: 5174,
     apiPort: 3001,
     folder: "sales_manager",
-    url: appUrl(import.meta.env.VITE_SALES_URL, 5174),
+    url: launchUrl("sales", import.meta.env.VITE_SALES_URL, 5174),
     // Routes from sales_manager/src/App.jsx (same paths as its side navigation).
     quickLinks: [
       { id: "newSale", path: "/add-sale" },
@@ -46,7 +54,7 @@ export const APPS = [
     port: 5175,
     apiPort: 3002,
     folder: "finance_manager",
-    url: appUrl(import.meta.env.VITE_FINANCE_URL, 5175),
+    url: launchUrl("finance", import.meta.env.VITE_FINANCE_URL, 5175),
     // Routes from finance_manager/src/App.jsx (still behind the app's PIN screen).
     quickLinks: [
       { id: "expenses", path: "/expenses" },
@@ -56,4 +64,5 @@ export const APPS = [
 ];
 
 /** Full URL of a quick link: the app URL (no trailing slash) + the route path. */
-export const quickLinkUrl = (app, link) => `${app.url}${link.path}`;
+export const quickLinkUrl = (app, link) =>
+  PREVIEW_GATEWAY ? `${app.url}?to=${encodeURIComponent(link.path)}` : `${app.url}${link.path}`;

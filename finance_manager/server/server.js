@@ -10,6 +10,10 @@ import { createSalesSource } from './models/SalesSource.js';
 import { createSettingsModel } from './models/Settings.js';
 import { createStockSource } from './models/StockSource.js';
 import { createAttemptLimiter, createSessionStore } from './utils/sessions.js';
+// Admin session shared with products_manager / sales_manager / launcher (see shared/auth/index.cjs)
+import authModule from '../../shared/auth/index.cjs';
+
+const { createAuth } = authModule;
 
 let cfg;
 try {
@@ -33,8 +37,21 @@ const sales = createSalesSource({ getPool: salesDb.getPool });
 const finance = createFinanceModel({ sales, expenses, categories, settings, salesAppUrl: cfg.salesAppUrl });
 // Stock values + money spent on purchases: read from products_manager over HTTP (FINANCE_PLAN.md §8.1).
 const stock = createStockSource({ baseUrl: cfg.productsApiUrl });
+// Admin login of the whole suite: accounts live in bricojamal.users (AUTH_DB_NAME overrides), read
+// through the finance pool so a broken bricojamal login cannot lock the finance API out.
+const auth = createAuth({
+  query: async (sql, params = []) => {
+    const ready = await financeDb.getPool();
+    return ready.query(sql, params);
+  },
+  usersTable: `${(process.env.AUTH_DB_NAME || 'bricojamal').replace(/[^A-Za-z0-9_]/g, '')}.users`,
+  secret: process.env.AUTH_SECRET,
+  log: (message) => console.log(message),
+});
+
 const app = createApp({
   config: cfg,
+  auth,
   models: { expenses, categories, settings, sales, finance, stock },
   sessions: createSessionStore({ idleMinutes: cfg.session.idleMinutes }),
   limiter: createAttemptLimiter(),
@@ -48,7 +65,7 @@ const server = app.listen(cfg.server.port, cfg.server.host, () => {
 });
 
 // Never blocks the start: the API answers 503 on finance routes until MySQL is reachable.
-financeDb.init();
+financeDb.init().then(() => auth.ensureAdmin({ password: process.env.ADMIN_PASSWORD || undefined }));
 sales.status().then((state) => {
   if (state.available) console.log(`✅ Sales database readable (unit_cost ${state.has_unit_cost ? 'present' : 'missing'})`);
 });

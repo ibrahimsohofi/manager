@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { LEDGER_TYPES, SUPPLIERS_PATH, ledgerApi } from "../lib/supplierLedger.js";
 import { EntryForm, card, ghostButton, useLedgerT } from "./SupplierLedgerShared.jsx";
+// Products of the catalogue attached to this supplier + "Ajouter un produit" form
+import SupplierProductsPanel from "./SupplierProductsPanel.jsx";
 
 function Skeleton() {
   return (
@@ -183,6 +185,9 @@ export default function SupplierLedgerEntry() {
           onSaved={handleSaved}
         />
       ) : null}
+
+      {/* Products du fournisseur: list + form that adds a product to the catalogue, linked to the supplier */}
+      {status === "ready" && supplier ? <SupplierProductsPanel supplier={supplier} /> : null}
     </div>
   );
 }

@@ -32,6 +32,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CONNECTION_STATUS, FINANCE_APP_URL, PRODUCTS_MANAGER_API, buildUrl } from "../config/integration.js";
 import { cn } from "../lib/utils";
 import inventoryService from "../services/inventoryIntegration.js";
+import { LogoutButton } from "./AuthGate.jsx";
 
 const QR_CART_KEY = "salesManager.qrCart"; // same key as QrSale.jsx
 const NEW_SALE_PATH = "/add-sale";
@@ -332,6 +333,8 @@ const ShellToggles = ({ theme, language, tone = "paper", className }) => {
           {theme.isDark ? <Sun /> : <Moon />}
         </button>
       </Tip>
+      {/* Admin session of the suite (shared/login gate in main.jsx) */}
+      <LogoutButton tone={tone} />
     </div>
   );
 };

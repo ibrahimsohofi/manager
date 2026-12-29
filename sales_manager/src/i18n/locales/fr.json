@@ -1802,5 +1802,234 @@
     "copyFailed": "Copie impossible : sélectionnez le numéro et copiez-le manuellement :",
     "noPhone": "Aucun numéro de téléphone",
     "noPhoneHint": "Ajoutez un numéro avec « Modifier » pour appeler ou écrire sur WhatsApp."
+  },
+  "supplierProducts": {
+    "title": "Produits du fournisseur",
+    "subtitle": "Catalogue · {{supplier}}",
+    "add": "Ajouter un produit",
+    "cancel": "Annuler",
+    "save": "Enregistrer le produit",
+    "saving": "Enregistrement…",
+    "saved": "« {{name}} » ajouté au catalogue et attaché à ce fournisseur.",
+    "supplierNote": "Le produit sera créé dans le catalogue et attaché automatiquement à {{supplier}}.",
+    "retry": "Réessayer",
+    "fields": {
+      "name": "Nom du produit",
+      "category": "Catégorie",
+      "categoryNone": "Sans catégorie",
+      "purchasePrice": "Prix d'achat",
+      "sellingPrice": "Prix de vente",
+      "unit": "Unité",
+      "stock": "Stock initial",
+      "minStock": "Stock minimum",
+      "sku": "Référence (SKU)",
+      "barcode": "Code-barres"
+    },
+    "placeholders": {
+      "name": "Ex. : Vis 4x40 inox",
+      "sku": "Ex. : VIS-440",
+      "barcode": "Ex. : 6111234567890"
+    },
+    "units": {
+      "piece": "pièce",
+      "kg": "kg",
+      "litre": "litre",
+      "metre": "mètre",
+      "boite": "boîte",
+      "sac": "sac"
+    },
+    "table": {
+      "product": "Produit",
+      "purchase": "Achat",
+      "selling": "Vente",
+      "stock": "Stock"
+    },
+    "list": {
+      "empty": "Aucun produit pour ce fournisseur",
+      "emptyHint": "Ajoutez-en un avec « Ajouter un produit » : il sera créé dans le catalogue et rattaché ici.",
+      "count": "{{count}} produit(s)",
+      "stockTotal": "{{stock}} en stock au total"
+    },
+    "errors": {
+      "name": "Le nom du produit est obligatoire.",
+      "price": "Le prix ne peut pas être négatif.",
+      "number": "Nombre entier attendu.",
+      "load": "Impossible de charger les produits du fournisseur.",
+      "save": "Enregistrement impossible.",
+      "network": "Réseau indisponible : l'API du catalogue (port 5000) répond-elle ?"
+    }
+  },
+  "bills": {
+    "eyebrow": "Ventes · Bon",
+    "subtitle": "Un bon remis au client : logo, date, client facultatif, produits, total, et le récapitulatif articles / lignes.",
+    "new": "Nouveau bon",
+    "document": "BON",
+    "date": "Date",
+    "client": "Nom du client (facultatif)",
+    "clientPlaceholder": "Client de passage",
+    "addProduct": "Ajouter un produit",
+    "searchPlaceholder": "Rechercher un produit du catalogue…",
+    "searching": "Recherche…",
+    "noProduct": "Aucun produit trouvé",
+    "freeLine": "Ligne libre",
+    "lineNamePlaceholder": "Désignation",
+    "table": {
+      "product": "Produit",
+      "quantity": "Qté",
+      "unitPrice": "Prix unitaire",
+      "lineTotal": "Total",
+      "remove": "Retirer la ligne"
+    },
+    "empty": "Aucune ligne. Ajoutez un produit ci-dessus.",
+    "notes": "Remarque (facultative)",
+    "notesPlaceholder": "Ex. : marchandise à retirer jeudi",
+    "summary": {
+      "lines": "Lignes",
+      "items": "Articles",
+      "total": "Total"
+    },
+    "save": "Enregistrer le bon",
+    "update": "Mettre à jour le bon",
+    "saving": "Enregistrement…",
+    "savedNotice": "Bon {{number}} enregistré.",
+    "print": "Imprimer le bon",
+    "list": {
+      "title": "Bons enregistrés",
+      "empty": "Aucun bon pour le moment.",
+      "emptyHint": "Créez un bon : il sera enregistré ici et pourra être réimprimé.",
+      "open": "Ouvrir",
+      "linesItems": "{{lines}} ligne(s) · {{items}} article(s)",
+      "delete": "Supprimer"
+    },
+    "confirmDelete": {
+      "title": "Supprimer le bon {{number}} ?",
+      "text": "Cette action est définitive.",
+      "confirm": "Supprimer",
+      "cancel": "Annuler"
+    },
+    "errors": {
+      "date": "Date invalide.",
+      "empty": "Ajoutez au moins une ligne.",
+      "quantity": "Quantité invalide sur une ligne.",
+      "price": "Prix invalide sur une ligne.",
+      "name": "Une ligne n'a pas de désignation.",
+      "save": "Enregistrement impossible.",
+      "load": "Impossible de charger les bons.",
+      "network": "Serveur injoignable. Vérifiez que l'API des ventes est démarrée."
+    },
+    "doc": {
+      "shopFallback": "SOHOFI BRICO",
+      "date": "Date",
+      "client": "Client",
+      "number": "N°",
+      "items": "Articles",
+      "lines": "Lignes",
+      "total": "Total",
+      "signature": "Signature",
+      "thankYou": "Merci de votre visite"
+    }
+  },
+  "purchaseRequests": {
+    "eyebrow": "Fournisseurs · Demande d'achat",
+    "subtitle": "Liste des produits à acheter, exportée en Excel : le fournisseur remplit le prix, les totaux se calculent, puis vous réimportez le fichier.",
+    "new": "Nouvelle demande",
+    "reference": "Référence",
+    "date": "Date",
+    "supplier": "Fournisseur",
+    "supplierPlaceholder": "Choisir un fournisseur",
+    "supplierOptional": "Sans fournisseur (à définir plus tard)",
+    "addProduct": "Ajouter un produit",
+    "searchPlaceholder": "Rechercher un produit du catalogue…",
+    "searching": "Recherche…",
+    "noProduct": "Aucun produit trouvé",
+    "freeLine": "Ligne libre",
+    "lineNamePlaceholder": "Désignation",
+    "table": {
+      "product": "Produit",
+      "quantity": "Qté",
+      "unit": "Unité",
+      "unitPrice": "Prix unitaire",
+      "lineTotal": "Total",
+      "remove": "Retirer la ligne"
+    },
+    "empty": "Aucune ligne. Ajoutez les produits que vous voulez acheter.",
+    "notes": "Remarque pour le fournisseur (facultative)",
+    "notesPlaceholder": "Ex. : livraison avant le 15",
+    "summary": {
+      "lines": "Lignes",
+      "items": "Articles",
+      "total": "Total",
+      "pending": "Prix en attente"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "sent": "Envoyée",
+      "priced": "Chiffrée par le fournisseur",
+      "cancelled": "Annulée"
+    },
+    "save": "Enregistrer la demande",
+    "update": "Mettre à jour la demande",
+    "saving": "Enregistrement…",
+    "savedNotice": "Demande {{reference}} enregistrée.",
+    "actions": {
+      "download": "Télécharger le fichier Excel",
+      "importFile": "Importer le fichier rempli",
+      "open": "Ouvrir",
+      "delete": "Supprimer",
+      "toLedger": "Créer l'achat au fournisseur",
+      "markSent": "Marquer comme envoyée",
+      "retry": "Réessayer"
+    },
+    "importHint": "Le fournisseur ouvre le fichier Excel, remplit la colonne « Prix unitaire », enregistre, puis vous le réimportez ici : les totaux se recalculent.",
+    "importBadge": "Prix rempli le {{date}}",
+    "importDone": "Fichier importé : {{priced}} ligne(s) chiffrée(s), total {{total}}.",
+    "importNoPrices": "Aucun prix trouvé dans le fichier. La colonne « Prix unitaire » a-t-elle été remplie ?",
+    "importError": "Import impossible : {{message}}",
+    "toLedgerDone": "Achat créé dans le carnet du fournisseur ({{amount}}).",
+    "toLedgerNeedsSupplier": "Choisissez un fournisseur pour créer l'achat.",
+    "exportError": "Téléchargement impossible ({{message}}).",
+    "list": {
+      "title": "Demandes d'achat",
+      "empty": "Aucune demande pour le moment.",
+      "emptyHint": "Composez la liste des produits à acheter, exportez-la en Excel et envoyez-la au fournisseur.",
+      "linesItems": "{{lines}} ligne(s) · {{items}} article(s)",
+      "total": "Total {{total}}"
+    },
+    "confirmDelete": {
+      "title": "Supprimer la demande {{reference}} ?",
+      "text": "Cette action est définitive.",
+      "confirm": "Supprimer",
+      "cancel": "Annuler"
+    },
+    "errors": {
+      "date": "Date invalide.",
+      "empty": "Ajoutez au moins une ligne.",
+      "quantity": "Quantité invalide sur une ligne.",
+      "name": "Une ligne n'a pas de désignation.",
+      "save": "Enregistrement impossible.",
+      "load": "Impossible de charger les demandes.",
+      "network": "Serveur injoignable. Vérifiez que l'API des ventes est démarrée."
+    },
+    "excel": {
+      "sheet": "Demande d'achat",
+      "title": "DEMANDE D'ACHAT",
+      "reference": "Référence",
+      "date": "Date",
+      "supplier": "Fournisseur",
+      "header": {
+        "position": "N°",
+        "sku": "Réf.",
+        "name": "Désignation",
+        "quantity": "Quantité",
+        "unit": "Unité",
+        "unitPrice": "Prix unitaire (MAD)",
+        "lineTotal": "Total (MAD)"
+      },
+      "fillHint": "Colonne à remplir par le fournisseur",
+      "total": "TOTAL GÉNÉRAL",
+      "items": "Articles",
+      "lines": "Lignes",
+      "notes": "Remarque"
+    }
   }
 }

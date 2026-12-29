@@ -5,12 +5,16 @@ import express from 'express';
 import { asyncHandler, corsOptions, errorHandler, noStore, notFound, requireSession } from './middleware/http.js';
 import { expensesRouter, financeRouter, settingsRouter } from './routes/api.js';
 import { sessionRouter } from './routes/session.js';
+// Admin session shared with products_manager / sales_manager / launcher (see shared/auth/index.cjs)
+import authModule from '../../shared/auth/index.cjs';
+
+const { mountAuth } = authModule;
 
 /**
  * @param {{config: object, models: {expenses, categories, settings, sales, finance, stock}, sessions: object,
- *   limiter: object, health?: {financeDb?: () => Promise<boolean>, mode?: string}, logger?: Console}} deps
+ *   limiter: object, health?: {financeDb?: () => Promise<boolean>, mode?: string}, auth?: object, logger?: Console}} deps
  */
-export const createApp = ({ config, models, sessions, limiter, health = {}, logger = console }) => {
+export const createApp = ({ config, models, sessions, limiter, health = {}, auth = null, logger = console }) => {
   const { expenses, categories, settings, finance, stock } = models;
   const app = express();
   app.disable('x-powered-by');
@@ -39,6 +43,9 @@ export const createApp = ({ config, models, sessions, limiter, health = {}, logg
   );
 
   app.use('/api/session', sessionRouter({ settings, sessions, limiter }));
+
+  // Admin login of the whole suite: no PIN needed, the gate must answer before the app boots.
+  if (auth) mountAuth(app, { auth });
 
   // Everything below needs the PIN.
   app.use('/api', requireSession(sessions));

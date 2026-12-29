@@ -19,6 +19,12 @@ const PORT = Number(process.env.PREVIEW_GATEWAY_PORT || process.env.PORT) || 517
 const UPSTREAM_HOST = "127.0.0.1";
 
 const APPS = {
+  // Launcher first: the preview opens on the entry page (admin login -> the three apps).
+  launcher: {
+    port: Number(process.env.LAUNCHER_UI_PORT) || 5186,
+    label: "Accueil",
+    title: "launcher",
+  },
   products: {
     port: Number(process.env.PRODUCTS_UI_PORT) || 5183,
     label: "Produits",
@@ -35,7 +41,7 @@ const APPS = {
     title: "finance_manager",
   },
 };
-const DEFAULT_APP = "products";
+const DEFAULT_APP = "launcher";
 const COOKIE = "same_preview_app";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
