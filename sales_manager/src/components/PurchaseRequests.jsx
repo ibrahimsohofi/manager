@@ -74,7 +74,9 @@ export default function PurchaseRequests() {
   const searchTimer = useRef(0);
   const searchSeq = useRef(0);
   const importInput = useRef(null);
-  const [importTarget, setImportTarget] = useState(null);
+  // Target of the file picker. A ref (not state): the change event of the hidden input reads
+  // it in the same tick as the click that opened the picker, so it can never be stale.
+  const importTarget = useRef(null);
 
   const currency = t("currency");
   const totals = useMemo(() => requestTotals(draft), [draft]);
@@ -344,7 +346,8 @@ export default function PurchaseRequests() {
   };
 
   const askImport = (requestId) => {
-    setImportTarget(requestId);
+    if (!requestId) return;
+    importTarget.current = requestId;
     if (importInput.current) {
       importInput.current.value = "";
       importInput.current.click();
@@ -352,13 +355,16 @@ export default function PurchaseRequests() {
   };
 
   const runImport = async (file) => {
-    if (!file || !importTarget) return;
+    const targetId = importTarget.current;
+    importTarget.current = null;
+    // No file = the picker was cancelled: nothing to do
+    if (!file || !targetId) return;
     setBusy("import");
     setError("");
     setNotice("");
     try {
       const base64 = await fileToBase64(file);
-      const data = await purchaseRequestsApi.importXlsx(importTarget, base64);
+      const data = await purchaseRequestsApi.importXlsx(targetId, base64);
       const next = requestFromApi(data.request);
       setDraft(next);
       setNotice(tr("importDone", { priced: data.priced, total: `${formatAmount(next.totalAmount)} ${currency}` }));
@@ -369,7 +375,6 @@ export default function PurchaseRequests() {
       else setError(tr("importError", { message: err?.message || "HTTP" }));
     }
     setBusy("");
-    setImportTarget(null);
   };
 
   const toLedger = async () => {
