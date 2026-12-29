@@ -311,9 +311,10 @@ const ensureRecentlyViewedTable = async () => {
     }
 };
 
-// Start of the current week: the most recent Monday at 00:00:01 (local time).
-// A list entry viewed before this instant is expired.
-const RECENT_WEEK_RESET = {weekday: 1, hour: 0, minute: 0, second: 1}; // Monday 00:00:01
+// Start of the current week: the most recent Monday at 00:00:01 (local time) — Monday 12:00:01 AM,
+// one second after midnight. A list entry viewed before this instant is expired.
+// Change hour/minute/second here (and RECENT_WEEK_RESET in src/lib/recentlyViewed.ts) to move the reset.
+const RECENT_WEEK_RESET = {weekday: 1, hour: 0, minute: 0, second: 1}; // Monday 00:00:01 (12:00:01 AM)
 const weekStart = (now = new Date()) => {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
         RECENT_WEEK_RESET.hour, RECENT_WEEK_RESET.minute, RECENT_WEEK_RESET.second, 0);

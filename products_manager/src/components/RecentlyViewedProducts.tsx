@@ -125,6 +125,8 @@ export function RecentlyViewedProducts() {
     });
   };
 
+  // Next reset: Monday 00:00:01 (= Monday 12:00:01 AM). Seconds are shown so the exact moment
+  // (00:00:01, not 00:00:00) is visible in the header.
   const resetDate = nextRecentWeekReset(new Date(now));
   const resetLabel = resetDate.toLocaleString(i18n.language?.startsWith("ar") ? "ar-MA" : "fr-MA", {
     weekday: "long",
@@ -132,6 +134,7 @@ export function RecentlyViewedProducts() {
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
   });
 
   const handleClear = () => {

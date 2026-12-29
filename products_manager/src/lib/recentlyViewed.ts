@@ -41,7 +41,7 @@ export const isFromRecentlyViewed = (state: unknown) =>
 
 // ==================== Weekly expiry ====================
 
-/** The list is emptied every Monday at 00:00:01 (local time of the browser). */
+/** The list is emptied every Monday at 00:00:01 (local time) — i.e. Monday 12:00:01 AM, one second after midnight. */
 export const RECENT_WEEK_RESET = { weekday: 1, hour: 0, minute: 0, second: 1 } as const;
 
 /** Start of the current week: the most recent Monday at 00:00:01 (local time). */
