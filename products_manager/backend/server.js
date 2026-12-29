@@ -231,6 +231,13 @@ const initializeDatabase = async () => {
             console.error('Supplier link setup failed:', supplierLinkError.message);
         }
 
+        // Recently viewed products of the dashboard (non-blocking)
+        try {
+            await ensureRecentlyViewedTable();
+        } catch (recentError) {
+            console.error('Recently viewed setup failed:', recentError.message);
+        }
+
         // Purchase spending log (non-blocking: a failure here must not stop the API)
         try {
             await ensurePurchaseTracking();
@@ -278,6 +285,82 @@ const ensureProductSupplierLink = async () => {
     } catch (error) {
         console.error('products.supplier_id setup failed:', error.message);
     }
+};
+
+// =============================================================================
+// RECENTLY VIEWED PRODUCTS (dashboard "Récemment consultés")
+// One row per product (the last time its page was opened), stored in the database so the list
+// is the same on every device of the shop. The list expires every week on Monday 00:00:01
+// (local time of the server): rows older than the start of the current week are deleted
+// whenever the list is read or written.
+// =============================================================================
+const ensureRecentlyViewedTable = async () => {
+    try {
+        await pool.execute(`
+      CREATE TABLE IF NOT EXISTS recently_viewed (
+        product_id INT NOT NULL PRIMARY KEY,
+        viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        view_count INT NOT NULL DEFAULT 1,
+        CONSTRAINT fk_recently_viewed_product FOREIGN KEY (product_id)
+          REFERENCES products(id) ON DELETE CASCADE,
+        INDEX idx_recently_viewed_at (viewed_at)
+      ) ENGINE=InnoDB CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    } catch (error) {
+        console.error('recently_viewed table setup failed:', error.message);
+    }
+};
+
+// Start of the current week: the most recent Monday at 00:00:01 (local time).
+// A list entry viewed before this instant is expired.
+const RECENT_WEEK_RESET = {weekday: 1, hour: 0, minute: 0, second: 1}; // Monday 00:00:01
+const weekStart = (now = new Date()) => {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
+        RECENT_WEEK_RESET.hour, RECENT_WEEK_RESET.minute, RECENT_WEEK_RESET.second, 0);
+    const daysSinceMonday = (now.getDay() - RECENT_WEEK_RESET.weekday + 7) % 7;
+    start.setDate(start.getDate() - daysSinceMonday);
+    // On Monday before 00:00:01 (i.e. Sunday night technically impossible) the start jumps back a week
+    if (start.getTime() > now.getTime()) start.setDate(start.getDate() - 7);
+    return start;
+};
+const toSqlDateTime = (date) => {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+        + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
+// Delete the entries of the previous weeks, then return the current-week list
+const purgeExpiredRecentlyViewed = async () => {
+    const result = await dbQuery.execute("DELETE FROM recently_viewed WHERE viewed_at < ?", [toSqlDateTime(weekStart())]);
+    return result?.changes || 0;
+};
+
+const recentlyViewedRows = async () => {
+    const rows = await dbQuery.execute(`
+      SELECT r.product_id, r.viewed_at, r.view_count,
+             p.name, p.sku, p.barcode, p.image_url, p.remaining_stock, p.min_stock_level,
+             c.name AS category_name
+      FROM recently_viewed r
+      JOIN products p ON p.id = r.product_id
+      LEFT JOIN categories c ON c.id = p.category_id
+      ORDER BY r.viewed_at DESC, r.product_id DESC
+    `);
+    const list = Array.isArray(rows) ? rows : [];
+    return {
+        items: list.map((row) => ({
+            id: Number(row.product_id),
+            name: row.name,
+            sku: row.sku,
+            barcode: row.barcode,
+            categoryName: row.category_name,
+            imageUrl: row.image_url,
+            remainingStock: Number(row.remaining_stock) || 0,
+            minStockLevel: Number(row.min_stock_level) || 0,
+            viewedAt: new Date(row.viewed_at).toISOString(),
+        })),
+        weekStart: weekStart().toISOString(),
+        weekReset: RECENT_WEEK_RESET,
+    };
 };
 
 // =============================================================================
@@ -432,6 +515,75 @@ const upload = multer({
 });
 
 // API Routes
+
+// =============================================================================
+// RECENTLY VIEWED PRODUCTS API
+// GET    /api/recently-viewed          -> { success, items, weekStart, weekReset }
+// POST   /api/recently-viewed          -> body { productId } : records a view (upsert)
+// DELETE /api/recently-viewed/:id      -> removes one product from the list
+// DELETE /api/recently-viewed          -> clears the list
+// The list is stored in the database and expires every Monday at 00:00:01.
+// =============================================================================
+app.get("/api/recently-viewed", async (req, res) => {
+    try {
+        await purgeExpiredRecentlyViewed();
+        const data = await recentlyViewedRows();
+        res.json({success: true, ...data});
+    } catch (error) {
+        console.error("Error fetching recently viewed:", error);
+        res.status(500).json({success: false, error: error.message});
+    }
+});
+
+app.post("/api/recently-viewed", async (req, res) => {
+    try {
+        const productId = cleanInt(req.body?.productId ?? req.body?.id);
+        if (productId === null || productId <= 0) {
+            return res.status(400).json({success: false, error: "productId is required"});
+        }
+        const rows = await dbQuery.execute("SELECT id FROM products WHERE id = ?", [productId]);
+        if (!Array.isArray(rows) || rows.length === 0) {
+            return res.status(404).json({success: false, error: "Product not found"});
+        }
+        await purgeExpiredRecentlyViewed();
+        await dbQuery.execute(`
+          INSERT INTO recently_viewed (product_id, viewed_at, view_count)
+          VALUES (?, NOW(), 1)
+          ON DUPLICATE KEY UPDATE viewed_at = NOW(), view_count = view_count + 1
+        `, [productId]);
+        const data = await recentlyViewedRows();
+        res.json({success: true, ...data});
+    } catch (error) {
+        console.error("Error recording a product view:", error);
+        res.status(500).json({success: false, error: error.message});
+    }
+});
+
+app.delete("/api/recently-viewed/:productId", async (req, res) => {
+    try {
+        const productId = cleanInt(req.params.productId);
+        if (productId === null) {
+            return res.status(400).json({success: false, error: "Invalid product id"});
+        }
+        await dbQuery.execute("DELETE FROM recently_viewed WHERE product_id = ?", [productId]);
+        const data = await recentlyViewedRows();
+        res.json({success: true, ...data});
+    } catch (error) {
+        console.error("Error removing a recently viewed product:", error);
+        res.status(500).json({success: false, error: error.message});
+    }
+});
+
+app.delete("/api/recently-viewed", async (req, res) => {
+    try {
+        await dbQuery.execute("DELETE FROM recently_viewed");
+        const data = await recentlyViewedRows();
+        res.json({success: true, ...data});
+    } catch (error) {
+        console.error("Error clearing recently viewed:", error);
+        res.status(500).json({success: false, error: error.message});
+    }
+});
 
 // Get all categories
 app.get("/api/categories", async (req, res) => {

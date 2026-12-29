@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import useEmblaCarousel from "embla-carousel-react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { arMA, fr } from "date-fns/locale";
-import { Eraser, History, Loader2, MousePointerClick, Package, TriangleAlert, WifiOff, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eraser,
+  History,
+  MousePointerClick,
+  Package,
+  TriangleAlert,
+  WifiOff,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -22,18 +33,10 @@ import {
   RECENTLY_VIEWED_NAV_STATE,
   type RecentProduct,
   clearRecentlyViewed,
-  loadRecentlyViewed,
-  reconcileRecentlyViewed,
+  nextRecentWeekReset,
   removeRecentProduct,
 } from "@/lib/recentlyViewed";
 import { cn } from "@/lib/utils";
-import { api } from "@/services/api";
-import type { Product } from "@/types";
-
-type CheckStatus = "idle" | "checking" | "ready" | "offline";
-
-/** Product requests sent at the same time when refreshing the list (it has no size limit) */
-const REFRESH_CONCURRENCY = 6;
 
 function stockTone(item: RecentProduct) {
   if (item.remainingStock <= 0) {
@@ -58,38 +61,48 @@ function stockTone(item: RecentProduct) {
 }
 
 /**
- * `Promise.allSettled` with at most `concurrency` tasks running at once, so a long list
- * does not flood the server. Stops starting new tasks once `isCancelled` returns true.
+ * "Récemment consultés" — a swipeable carousel (Embla) of the products whose page was opened,
+ * stored in the database. The list is emptied every Monday at 00:00:01 (local time).
  */
-async function settleWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  task: (item: T) => Promise<R>,
-  isCancelled: () => boolean,
-): Promise<PromiseSettledResult<R>[]> {
-  const results: PromiseSettledResult<R>[] = new Array(items.length);
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < items.length && !isCancelled()) {
-      const index = cursor++;
-      try {
-        results[index] = { status: "fulfilled", value: await task(items[index]) };
-      } catch (reason) {
-        results[index] = { status: "rejected", reason };
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
-  return results;
-}
-
 export function RecentlyViewedProducts() {
   const { t, i18n } = useTranslation();
-  const { items, persistent } = useRecentlyViewed();
-  const [status, setStatus] = useState<CheckStatus>("idle");
+  const { items, persistent, online } = useRecentlyViewed();
   const [confirmClear, setConfirmClear] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const dateLocale = i18n.language?.startsWith("ar") ? arMA : fr;
+
+  // Embla: drag / touch swipe + the prev / next buttons of the header
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: "start",
+    containScroll: "trimSnaps",
+    skipSnaps: false,
+    dragFree: false,
+  });
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  const updateArrows = useCallback(() => {
+    if (!emblaApi) return;
+    setCanPrev(emblaApi.canScrollPrev());
+    setCanNext(emblaApi.canScrollNext());
+  }, [emblaApi]);
+
+  useEffect(() => {
+    if (!emblaApi) return undefined;
+    updateArrows();
+    emblaApi.on("select", updateArrows);
+    emblaApi.on("reInit", updateArrows);
+    return () => {
+      emblaApi.off("select", updateArrows);
+      emblaApi.off("reInit", updateArrows);
+    };
+  }, [emblaApi, updateArrows, items.length]);
+
+  // Keep "viewed 5 minutes ago" current while the dashboard stays open
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Images that failed to load (broken URL, file removed): the card shows the package icon
   // instead, like a product without an image. Keyed by URL so a new image is tried again.
@@ -103,50 +116,6 @@ export function RecentlyViewedProducts() {
     });
   }, []);
 
-  // Keep "viewed 5 minutes ago" current while the dashboard stays open
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // Once per dashboard visit: refresh the card data (stock, name, image) and silently drop
-  // products deleted since they were opened. A network / server failure keeps every entry.
-  useEffect(() => {
-    const snapshot = loadRecentlyViewed();
-    if (snapshot.length === 0) {
-      setStatus("ready");
-      return;
-    }
-    let cancelled = false;
-    setStatus("checking");
-    settleWithConcurrency(
-      snapshot,
-      REFRESH_CONCURRENCY,
-      (item) => api.getProductById(item.id),
-      () => cancelled,
-    ).then((results) => {
-      if (cancelled) return;
-      const fresh: Product[] = [];
-      const missing: number[] = [];
-      let failed = 0;
-      for (let index = 0; index < results.length; index++) {
-        const result = results[index];
-        if (result.status === "fulfilled" && result.value.success && result.value.product) {
-          fresh.push(result.value.product);
-        } else if (result.status === "fulfilled" && result.value.notFound) {
-          missing.push(snapshot[index].id);
-        } else {
-          failed++;
-        }
-      }
-      reconcileRecentlyViewed(fresh, missing);
-      setStatus(failed > 0 && fresh.length === 0 && missing.length === 0 ? "offline" : "ready");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const viewedLabel = (viewedAt: string) => {
     const time = Date.parse(viewedAt);
     if (!time) return null;
@@ -155,6 +124,15 @@ export function RecentlyViewedProducts() {
       time: formatDistanceToNowStrict(time, { addSuffix: true, locale: dateLocale }),
     });
   };
+
+  const resetDate = nextRecentWeekReset(new Date(now));
+  const resetLabel = resetDate.toLocaleString(i18n.language?.startsWith("ar") ? "ar-MA" : "fr-MA", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   const handleClear = () => {
     clearRecentlyViewed();
@@ -188,13 +166,7 @@ export function RecentlyViewedProducts() {
               {items.length}
             </span>
           )}
-          {status === "checking" && items.length > 0 && (
-            <output className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t("recent.checking")}
-            </output>
-          )}
-          {status === "offline" && items.length > 0 && (
+          {!online && items.length > 0 && (
             <output className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
               <WifiOff className="h-3.5 w-3.5" />
               {t("recent.offline")}
@@ -203,20 +175,46 @@ export function RecentlyViewedProducts() {
         </div>
 
         <div className="flex items-center gap-1">
-          <span className="hidden text-xs text-gray-500 sm:inline dark:text-gray-400">
-            {t("recent.deviceOnly")}
+          <span className="hidden text-xs text-gray-500 md:inline dark:text-gray-400">
+            {t("recent.weeklyHint", { date: resetLabel })}
           </span>
           {items.length > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmClear(true)}
-              className="h-8 text-gray-600 hover:bg-red-50 hover:text-red-700 dark:text-gray-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
-            >
-              <Eraser />
-              {t("recent.clear")}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => emblaApi?.scrollPrev()}
+                disabled={!canPrev}
+                aria-label={t("recent.prev")}
+                title={t("recent.prev")}
+                className="h-8 w-8 rounded-full border-blue-200 text-blue-800 hover:bg-blue-50 dark:border-gray-600 dark:text-blue-300 dark:hover:bg-blue-950/40"
+              >
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => emblaApi?.scrollNext()}
+                disabled={!canNext}
+                aria-label={t("recent.next")}
+                title={t("recent.next")}
+                className="h-8 w-8 rounded-full border-blue-200 text-blue-800 hover:bg-blue-50 dark:border-gray-600 dark:text-blue-300 dark:hover:bg-blue-950/40"
+              >
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmClear(true)}
+                className="h-8 text-gray-600 hover:bg-red-50 hover:text-red-700 dark:text-gray-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+              >
+                <Eraser />
+                {t("recent.clear")}
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -229,7 +227,7 @@ export function RecentlyViewedProducts() {
       )}
 
       {items.length === 0 ? (
-        // Empty state (new device, or list cleared)
+        // Empty state (nothing opened this week, or list cleared)
         <div className="flex items-center gap-3 rounded-lg border border-dashed border-blue-200 px-4 py-4 dark:border-gray-600">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
             <MousePointerClick className="h-5 w-5" />
@@ -240,88 +238,102 @@ export function RecentlyViewedProducts() {
           </div>
         </div>
       ) : (
-        // Every product opened on this device, newest first: all cards are shown (no fixed slice)
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {items.map((item) => {
-            const tone = stockTone(item);
-            const viewed = viewedLabel(item.viewedAt);
-            const imageUrl = item.imageUrl && !failedImages.has(item.imageUrl) ? item.imageUrl : undefined;
-            // The aria-label replaces the card text for screen readers, so it repeats
-            // everything the card shows: name, category, stock status and viewed time
-            const accessibleLabel = [
-              t("recent.open", { name: item.name }),
-              item.categoryName,
-              `${t(tone.labelKey)} (${item.remainingStock})`,
-              viewed,
-            ]
-              .filter(Boolean)
-              .join(", ");
-            return (
-              <li key={item.id} className="group relative min-w-0">
-                <Link
-                  to={`/view/product/${item.id}`}
-                  state={RECENTLY_VIEWED_NAV_STATE}
-                  aria-label={accessibleLabel}
-                  className="flex h-full items-start gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3 pe-8 transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-blue-500/60 dark:hover:bg-gray-900"
+        // Swipeable carousel of the products opened this week, newest first
+        <div
+          ref={emblaRef}
+          className="overflow-hidden"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label={t("recent.carouselLabel")}
+        >
+          <ul className="-ms-3 flex touch-pan-y select-none">
+            {items.map((item) => {
+              const tone = stockTone(item);
+              const viewed = viewedLabel(item.viewedAt);
+              const imageUrl = item.imageUrl && !failedImages.has(item.imageUrl) ? item.imageUrl : undefined;
+              // The aria-label replaces the card text for screen readers, so it repeats
+              // everything the card shows: name, category, stock status and viewed time
+              const accessibleLabel = [
+                t("recent.open", { name: item.name }),
+                item.categoryName,
+                `${t(tone.labelKey)} (${item.remainingStock})`,
+                viewed,
+              ]
+                .filter(Boolean)
+                .join(", ");
+              return (
+                <li
+                  key={item.id}
+                  className="min-w-0 flex-[0_0_86%] ps-3 sm:flex-[0_0_50%] lg:flex-[0_0_34%] 2xl:flex-[0_0_25%]"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-                    {imageUrl ? (
-                      <LazyImage
-                        src={imageUrl}
-                        alt=""
-                        className="h-full w-full object-cover"
-                        placeholderClassName="h-full w-full bg-gray-200 dark:bg-gray-700 [&>svg]:h-4 [&>svg]:w-4"
-                        onError={() => markImageFailed(imageUrl)}
-                      />
-                    ) : (
-                      <Package className="h-5 w-5 text-gray-400" />
-                    )}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="line-clamp-2 text-sm font-medium leading-snug text-gray-900 group-hover:text-blue-800 dark:text-gray-100 dark:group-hover:text-blue-300">
-                      {item.name}
-                    </span>
-                    <span className="flex min-w-0 items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                      <span dir="ltr" className="shrink-0 font-mono tabular-nums">
-                        #{item.id}
-                      </span>
-                      {item.categoryName && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="truncate">{item.categoryName}</span>
-                        </>
-                      )}
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                          tone.pill,
+                  <div className="group relative h-full">
+                    <Link
+                      to={`/view/product/${item.id}`}
+                      state={RECENTLY_VIEWED_NAV_STATE}
+                      aria-label={accessibleLabel}
+                      draggable={false}
+                      className="flex h-full items-start gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3 pe-8 transition-all hover:border-blue-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-blue-500/60 dark:hover:bg-gray-900"
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+                        {imageUrl ? (
+                          <LazyImage
+                            src={imageUrl}
+                            alt=""
+                            className="pointer-events-none h-full w-full object-cover"
+                            placeholderClassName="h-full w-full bg-gray-200 dark:bg-gray-700 [&>svg]:h-4 [&>svg]:w-4"
+                            onError={() => markImageFailed(imageUrl)}
+                          />
+                        ) : (
+                          <Package className="h-5 w-5 text-gray-400" />
                         )}
-                      >
-                        <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} />
-                        {t(tone.labelKey)}
-                        <span className="tabular-nums opacity-80">· {item.remainingStock}</span>
                       </span>
-                      {viewed && (
-                        <span className="text-[11px] text-gray-400 dark:text-gray-500">{viewed}</span>
-                      )}
-                    </span>
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => removeRecentProduct(item.id)}
-                  aria-label={t("recent.remove", { name: item.name })}
-                  title={t("recent.removeShort")}
-                  className="absolute end-1.5 top-3 flex h-6 w-6 items-center justify-center rounded-full text-gray-400 opacity-0 transition hover:bg-gray-200 hover:text-gray-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 group-hover:opacity-100 dark:hover:bg-gray-700 dark:hover:text-gray-200 [@media(hover:none)]:opacity-100"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="line-clamp-2 text-sm font-medium leading-snug text-gray-900 group-hover:text-blue-800 dark:text-gray-100 dark:group-hover:text-blue-300">
+                          {item.name}
+                        </span>
+                        <span className="flex min-w-0 items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                          <span dir="ltr" className="shrink-0 font-mono tabular-nums">
+                            #{item.id}
+                          </span>
+                          {item.categoryName && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="truncate">{item.categoryName}</span>
+                            </>
+                          )}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                              tone.pill,
+                            )}
+                          >
+                            <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} />
+                            {t(tone.labelKey)}
+                            <span className="tabular-nums opacity-80">· {item.remainingStock}</span>
+                          </span>
+                          {viewed && (
+                            <span className="text-[11px] text-gray-400 dark:text-gray-500">{viewed}</span>
+                          )}
+                        </span>
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => removeRecentProduct(item.id)}
+                      aria-label={t("recent.remove", { name: item.name })}
+                      title={t("recent.removeShort")}
+                      className="absolute end-1.5 top-3 flex h-6 w-6 items-center justify-center rounded-full text-gray-400 opacity-0 transition hover:bg-gray-200 hover:text-gray-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 group-hover:opacity-100 dark:hover:bg-gray-700 dark:hover:text-gray-200 [@media(hover:none)]:opacity-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>

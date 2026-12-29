@@ -411,11 +411,11 @@
   },
   "recent": {
     "title": "Récemment consultés",
-    "deviceOnly": "Sur cet appareil uniquement",
-    "total": "Nombre de produits consultés sur cet appareil",
+    "deviceOnly": "Enregistré dans la base du magasin",
+    "total": "Nombre de produits consultés cette semaine",
     "checking": "Mise à jour…",
-    "offline": "Serveur injoignable : informations de la dernière consultation",
-    "storage": "Le navigateur ne peut pas conserver cette liste (navigation privée ou stockage plein). Elle sera perdue à la fermeture de la page.",
+    "offline": "Base injoignable : liste de la dernière consultation",
+    "storage": "Le navigateur ne peut pas garder de copie locale de la liste (navigation privée ou stockage plein) : elle reste dans la base du magasin.",
     "empty": "Aucun produit consulté récemment",
     "emptyHint": "Ouvrez une fiche produit : elle apparaîtra ici pour la rouvrir en un clic.",
     "open": "Ouvrir {{name}}",
@@ -425,10 +425,14 @@
     "viewed": "Consulté {{time}}",
     "clear": "Effacer",
     "clearTitle": "Effacer les produits consultés ?",
-    "clearHint": "La liste de cet appareil sera vidée. Les produits ne sont pas modifiés.",
+    "clearHint": "La liste sera vidée pour tout le magasin (elle est enregistrée dans la base). Les produits ne sont pas modifiés.",
     "toast": {
       "cleared": "Liste des produits consultés effacée",
       "removedMissing": "« {{name}} » n'existe plus : retiré des produits récents."
-    }
+    },
+    "prev": "Produit précédent",
+    "next": "Produit suivant",
+    "carouselLabel": "Produits récemment consultés",
+    "weeklyHint": "Se vide le {{date}}"
   }
 }

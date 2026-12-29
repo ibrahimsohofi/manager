@@ -1,11 +1,19 @@
 import type { Product } from "@/types";
+import { api } from "@/services/api";
 
 /**
  * NF-03 — Recently opened products.
  *
- * The last product pages opened on this device, newest first, with just enough data to
- * draw a compact card (no prices: the dashboard hides them by default). Stored in
- * localStorage only: no server call, no table, product data is never modified.
+ * The last product pages opened, newest first, with just enough data to draw a compact card
+ * (no prices: the dashboard hides them by default).
+ *
+ * Stored in the database (`recently_viewed` table, API `/api/recently-viewed`): the list is the
+ * same on every device of the shop. localStorage only mirrors the last known list so the
+ * dashboard still shows something when the API is unreachable.
+ *
+ * The list expires at the start of every week: Monday 00:00:01 (local time). Entries viewed
+ * before that instant disappear from the list (the server deletes them, and the local mirror
+ * hides them too).
  */
 
 export interface RecentProduct {
@@ -21,17 +29,53 @@ export interface RecentProduct {
   viewedAt: string;
 }
 
-// No fixed limit: every product opened on this device is kept. The list is only shortened
-// (oldest first) if the browser storage is full, see `commit`.
 export const RECENTLY_VIEWED_STORAGE_KEY = "products_manager.recentlyViewed";
 /** Same-tab change notification (the `storage` event only fires in the other tabs) */
 export const RECENTLY_VIEWED_EVENT = "products_manager:recently-viewed";
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
 /** Router state set by the dashboard cards: a deleted product then goes back instead of a 404 page */
 export const RECENTLY_VIEWED_NAV_STATE = { from: "recently-viewed" } as const;
 export const isFromRecentlyViewed = (state: unknown) =>
   (state as { from?: unknown } | null)?.from === RECENTLY_VIEWED_NAV_STATE.from;
+
+// ==================== Weekly expiry ====================
+
+/** The list is emptied every Monday at 00:00:01 (local time of the browser). */
+export const RECENT_WEEK_RESET = { weekday: 1, hour: 0, minute: 0, second: 1 } as const;
+
+/** Start of the current week: the most recent Monday at 00:00:01 (local time). */
+export function recentWeekStart(now: Date = new Date()): Date {
+  const { weekday, hour, minute, second } = RECENT_WEEK_RESET;
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hour,
+    minute,
+    second,
+    0,
+  );
+  const daysSinceMonday = (now.getDay() - weekday + 7) % 7;
+  start.setDate(start.getDate() - daysSinceMonday);
+  if (start.getTime() > now.getTime()) start.setDate(start.getDate() - 7);
+  return start;
+}
+
+/** Next reset after `now` (Monday 00:00:01 to come). */
+export function nextRecentWeekReset(now: Date = new Date()): Date {
+  const start = recentWeekStart(now);
+  const next = new Date(start.getTime());
+  next.setDate(next.getDate() + 7);
+  return next;
+}
+
+/** True when the entry was viewed during the current week (not expired). */
+export const isRecentItemCurrent = (item: { viewedAt?: string }, now: Date = new Date()) => {
+  const time = Date.parse(item.viewedAt || "");
+  if (!time) return false;
+  return time >= recentWeekStart(now).getTime();
+};
 
 // Set when the browser refuses to store (quota, disabled storage): the list then lives in
 // memory for this session so the dashboard still works until the page is closed.
@@ -92,6 +136,22 @@ export function toRecentProduct(product: Product, viewedAt = new Date().toISOStr
   );
 }
 
+/** Normalise a list from any source: valid entries only, current week only, no duplicates. */
+function cleanList(rawItems: unknown, now: Date = new Date()): RecentProduct[] {
+  if (!Array.isArray(rawItems)) return [];
+  const seen = new Set<number>();
+  const items: RecentProduct[] = [];
+  for (const raw of rawItems) {
+    const entry = sanitizeEntry(raw);
+    if (!entry || seen.has(entry.id)) continue;
+    if (!isRecentItemCurrent(entry, now)) continue;
+    seen.add(entry.id);
+    items.push(entry);
+  }
+  return items;
+}
+
+/** The list kept on this device (falls back to memory when storage is refused). */
 export function loadRecentlyViewed(): RecentProduct[] {
   if (memoryFallback) return memoryFallback;
   try {
@@ -99,15 +159,7 @@ export function loadRecentlyViewed(): RecentProduct[] {
     if (!stored) return [];
     const parsed = JSON.parse(stored) as { items?: unknown };
     if (!parsed || !Array.isArray(parsed.items)) return [];
-    const seen = new Set<number>();
-    const items: RecentProduct[] = [];
-    for (const raw of parsed.items) {
-      const entry = sanitizeEntry(raw);
-      if (!entry || seen.has(entry.id)) continue;
-      seen.add(entry.id);
-      items.push(entry);
-    }
-    return items;
+    return cleanList(parsed.items);
   } catch {
     // Private mode / corrupted JSON: start with an empty list instead of breaking the page
     return [];
@@ -118,7 +170,7 @@ export function loadRecentlyViewed(): RecentProduct[] {
 export const isRecentlyViewedPersistent = () => memoryFallback === null;
 
 /** Store the list and notify every mounted list in this tab. Returns false when not stored. */
-function commit(items: RecentProduct[]): boolean {
+function commit(items: RecentProduct[], notify = true): boolean {
   let next = items;
   let stored = false;
   // Storage full: keep the newest half and retry, so the most recent products are still
@@ -138,27 +190,55 @@ function commit(items: RecentProduct[]): boolean {
     }
   }
   if (!stored) memoryFallback = items;
-  window.dispatchEvent(new Event(RECENTLY_VIEWED_EVENT));
+  if (notify) window.dispatchEvent(new Event(RECENTLY_VIEWED_EVENT));
   return stored;
 }
 
-/** A product page was opened: put it first (moving it if already listed), keep every product */
+// ==================== Database sync ====================
+
+/**
+ * Load the list from the database (the source of truth for every device of the shop) and
+ * mirror it on this device. When the API is unreachable, the last known list is returned
+ * instead: the dashboard keeps working offline.
+ */
+export async function syncRecentlyViewed(): Promise<{ items: RecentProduct[]; online: boolean }> {
+  try {
+    const data = await api.getRecentlyViewed();
+    const items = cleanList(data?.items || []);
+    commit(items);
+    return { items, online: true };
+  } catch {
+    return { items: loadRecentlyViewed(), online: false };
+  }
+}
+
+// ==================== Writes (local first, then the database) ====================
+
+/** A product page was opened: put it first locally, then record the view on the server. */
 export function recordProductView(product: Product): boolean {
   if (!product || !Number.isInteger(Number(product.id))) return false;
   const entry = toRecentProduct(product);
-  return commit([entry, ...loadRecentlyViewed().filter((item) => item.id !== entry.id)]);
+  const stored = commit([entry, ...loadRecentlyViewed().filter((item) => item.id !== entry.id)]);
+  // Fire and forget: a failed call keeps the local list, the next sync will reconcile it
+  api.recordRecentlyViewed(entry.id).catch(() => {});
+  return stored;
 }
 
 /** Remove one product (deleted, or removed by the user). Returns the removed entry, if any. */
 export function removeRecentProduct(id: number): RecentProduct | null {
   const items = loadRecentlyViewed();
   const removed = items.find((item) => item.id === id) ?? null;
-  if (removed) commit(items.filter((item) => item.id !== id));
+  if (removed) {
+    commit(items.filter((item) => item.id !== id));
+    api.removeRecentlyViewed(id).catch(() => {});
+  }
   return removed;
 }
 
 export function clearRecentlyViewed(): boolean {
-  return commit([]);
+  const stored = commit([]);
+  api.clearRecentlyViewed().catch(() => {});
+  return stored;
 }
 
 const sameDisplay = (a: RecentProduct, b: RecentProduct) =>

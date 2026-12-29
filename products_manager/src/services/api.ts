@@ -177,4 +177,55 @@ export const api = {
     }
     return response.json();
   },
+
+  // Recently viewed products (dashboard, stored in the database, expires every Monday 00:00:01)
+  getRecentlyViewed: async (): Promise<{
+    success: boolean;
+    items: Array<{
+      id: number;
+      name: string;
+      sku?: string;
+      barcode?: string;
+      categoryName?: string;
+      imageUrl?: string;
+      remainingStock: number;
+      minStockLevel: number;
+      viewedAt: string;
+    }>;
+    weekStart?: string;
+  }> => {
+    const response = await fetch(`${API_BASE_URL}/recently-viewed`, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return response.json();
+  },
+
+  recordRecentlyViewed: async (productId: number) => {
+    const response = await fetch(`${API_BASE_URL}/recently-viewed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return response.json();
+  },
+
+  removeRecentlyViewed: async (productId: number) => {
+    const response = await fetch(`${API_BASE_URL}/recently-viewed/${productId}`, { method: 'DELETE' });
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return response.json();
+  },
+
+  clearRecentlyViewed: async () => {
+    const response = await fetch(`${API_BASE_URL}/recently-viewed`, { method: 'DELETE' });
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return response.json();
+  },
 };
