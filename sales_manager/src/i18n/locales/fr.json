@@ -18,7 +18,8 @@
     "outOfStock": "Produits Épuisés",
     "carnet": "Carnet",
     "finances": "Finances",
-    "financesHint": "Ouvre l'application Finances dans un nouvel onglet (protégée par code PIN)"
+    "financesHint": "Ouvre l'application Finances dans un nouvel onglet (protégée par code PIN)",
+    "bills": "Bons"
   },
   "shell": {
     "shop": {
@@ -359,7 +360,8 @@
     "unknown": "Inconnu",
     "confirmed": "Confirmé",
     "pending": "En attente",
-    "cancelled": "Annulé"
+    "cancelled": "Annulé",
+    "retry": "Réessayer"
   },
   "currency": "MAD",
   "validation": {
@@ -1899,7 +1901,8 @@
       "emptyHint": "Créez un bon : il sera enregistré ici et pourra être réimprimé.",
       "open": "Ouvrir",
       "linesItems": "{{lines}} ligne(s) · {{items}} article(s)",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "searchPlaceholder": "Rechercher un bon (numéro, client, date)…"
     },
     "confirmDelete": {
       "title": "Supprimer le bon {{number}} ?",
@@ -1927,7 +1930,8 @@
       "total": "Total",
       "signature": "Signature",
       "thankYou": "Merci de votre visite"
-    }
+    },
+    "title": "Bons"
   },
   "purchaseRequests": {
     "eyebrow": "Fournisseurs · Demande d'achat",

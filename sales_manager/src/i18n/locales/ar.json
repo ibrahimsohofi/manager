@@ -18,7 +18,8 @@
     "outOfStock": "منتجات نفدت",
     "carnet": "الكُنّاش",
     "finances": "المالية",
-    "financesHint": "يفتح تطبيق المالية في علامة تبويب جديدة (محمي برمز PIN)"
+    "financesHint": "يفتح تطبيق المالية في علامة تبويب جديدة (محمي برمز PIN)",
+    "bills": "وصولات"
   },
   "shell": {
     "shop": {
@@ -363,7 +364,8 @@
     "unknown": "غير معروف",
     "confirmed": "مؤكد",
     "pending": "قيد الانتظار",
-    "cancelled": "ملغي"
+    "cancelled": "ملغي",
+    "retry": "إعادة المحاولة"
   },
   "currency": "د.م.",
   "validation": {
@@ -1995,7 +1997,8 @@
       "emptyHint": "أنشئ وصلًا: سيُحفظ هنا ويمكن إعادة طباعته.",
       "open": "فتح",
       "linesItems": "{{lines}} سطر · {{items}} قطعة",
-      "delete": "حذف"
+      "delete": "حذف",
+      "searchPlaceholder": "ابحث عن وصل (رقم، عميل، تاريخ)…"
     },
     "confirmDelete": {
       "title": "حذف الوصل {{number}}؟",
@@ -2023,7 +2026,8 @@
       "total": "المجموع",
       "signature": "التوقيع",
       "thankYou": "شكرًا لزيارتكم"
-    }
+    },
+    "title": "وصولات"
   },
   "purchaseRequests": {
     "eyebrow": "المورّدون · طلب شراء",

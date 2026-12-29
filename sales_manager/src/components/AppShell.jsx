@@ -6,6 +6,7 @@ import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import {
   Boxes,
   ChartColumn,
+  ClipboardList,
   ExternalLink,
   FileCheck2,
   FileText,
@@ -49,6 +50,7 @@ const GROUPS = [
       { id: "sales-list", to: "/sales-list", icon: ReceiptText, label: "nav.salesHistory" },
       { id: "estimates", to: "/estimates", icon: FileText, label: "nav.estimates" },
       { id: "invoices", to: "/invoices", icon: FileCheck2, label: "nav.invoices" },
+      { id: "bills", to: "/bills", icon: ClipboardList, label: "nav.bills" },
     ],
   },
   {
