@@ -3,7 +3,8 @@
 // rendered until `GET /api/auth/me` answers. Relative calls: Vite proxies /api to the finance API,
 // which mounts the shared auth routes (shared/auth/index.cjs).
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AlertTriangle, Eye, EyeOff, Loader2, Lock, LogOut, ShieldCheck, User } from "lucide-react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Lock, LogOut, ShieldCheck, User } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
 
@@ -24,9 +25,23 @@ const COPY = {
     submitting: "Connexion…",
     checking: "Vérification de la session…",
     logout: "Déconnexion",
+    passwordOpen: "Changer le mot de passe",
+    passwordTitle: "Changer le mot de passe",
+    passwordLead: "Choisissez un mot de passe que vous seul connaissez (8 caractères minimum).",
+    currentPassword: "Mot de passe actuel",
+    newPassword: "Nouveau mot de passe",
+    confirmPassword: "Confirmer le nouveau mot de passe",
+    passwordSubmit: "Enregistrer",
+    passwordSubmitting: "Enregistrement…",
+    passwordSaved: "Mot de passe modifié.",
+    cancel: "Annuler",
     securedBy: "Accès réservé à l'administrateur du magasin.",
     errors: {
       invalid_credentials: "Identifiant ou mot de passe incorrect.",
+      invalid_current_password: "Le mot de passe actuel est incorrect.",
+      password_too_short: "Le nouveau mot de passe doit contenir au moins 8 caractères.",
+      password_mismatch: "Les deux mots de passe ne correspondent pas.",
+      password_unchanged: "Le nouveau mot de passe est identique à l'actuel.",
       account_disabled: "Ce compte est désactivé.",
       too_many_attempts: "Trop de tentatives. Réessayez dans quelques minutes.",
       missing_credentials: "Saisissez l'identifiant et le mot de passe.",
@@ -48,9 +63,23 @@ const COPY = {
     submitting: "جارٍ تسجيل الدخول…",
     checking: "جارٍ التحقق من الجلسة…",
     logout: "تسجيل الخروج",
+    passwordOpen: "تغيير كلمة المرور",
+    passwordTitle: "تغيير كلمة المرور",
+    passwordLead: "اختر كلمة مرور تعرفها أنت فقط (8 أحرف على الأقل).",
+    currentPassword: "كلمة المرور الحالية",
+    newPassword: "كلمة المرور الجديدة",
+    confirmPassword: "تأكيد كلمة المرور الجديدة",
+    passwordSubmit: "حفظ",
+    passwordSubmitting: "جارٍ الحفظ…",
+    passwordSaved: "تم تغيير كلمة المرور.",
+    cancel: "إلغاء",
     securedBy: "الدخول مخصص لمدير المحل.",
     errors: {
       invalid_credentials: "المعرّف أو كلمة المرور غير صحيحة.",
+      invalid_current_password: "كلمة المرور الحالية غير صحيحة.",
+      password_too_short: "يجب أن تحتوي كلمة المرور الجديدة على 8 أحرف على الأقل.",
+      password_mismatch: "كلمتا المرور غير متطابقتين.",
+      password_unchanged: "كلمة المرور الجديدة هي نفس الحالية.",
       account_disabled: "هذا الحساب معطّل.",
       too_many_attempts: "محاولات كثيرة. أعد المحاولة بعد بضع دقائق.",
       missing_credentials: "أدخل المعرّف وكلمة المرور.",
@@ -337,5 +366,188 @@ export const LogoutButton = ({ className, tone = "paper" }) => {
     >
       <LogOut />
     </Button>
+  );
+};
+
+// ==================== "Mot de passe" (change the password of the logged-in admin) ====================
+
+const passwordField =
+  "w-full rounded-lg border border-input bg-background py-2.5 pe-3 ps-9 text-sm font-medium outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20";
+
+/** Modal form: current password + new password + confirmation (POST /api/auth/password). */
+export const PasswordDialog = ({ onClose }) => {
+  const t = COPY[authLang()] || COPY.fr;
+  const [form, setForm] = useState({ current: "", next: "", confirm: "" });
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const setField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setError("");
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy || saved) return;
+    if (!form.current || !form.next) {
+      setError(t.errors.missing_credentials);
+      return;
+    }
+    if (form.next.length < 8) {
+      setError(t.errors.password_too_short);
+      return;
+    }
+    if (form.next !== form.confirm) {
+      setError(t.errors.password_mismatch);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { response, data } = await postJson("/password", {
+        currentPassword: form.current,
+        newPassword: form.next,
+      });
+      if (response.ok && data?.success) {
+        setSaved(true);
+        window.setTimeout(onClose, 1400);
+        return;
+      }
+      setError(t.errors[data?.error] || t.errors.generic);
+    } catch {
+      setError(t.errors.network);
+    }
+    setBusy(false);
+  };
+
+  const field = (key, label, autoComplete, autoFocus) => (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
+      <span className="relative block">
+        <Lock className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+        <input
+          type="password"
+          name={key}
+          value={form[key]}
+          onChange={(e) => setField(key, e.target.value)}
+          autoComplete={autoComplete}
+          autoFocus={autoFocus}
+          dir="ltr"
+          className={passwordField}
+        />
+      </span>
+    </label>
+  );
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="password-dialog-title"
+    >
+      <button
+        type="button"
+        aria-label={t.cancel}
+        tabIndex={-1}
+        onClick={onClose}
+        className="absolute inset-0 cursor-default bg-[#061f3a]/75 backdrop-blur-[3px]"
+      />
+      <form
+        onSubmit={submit}
+        noValidate
+        dir={t.dir}
+        className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-7 text-foreground shadow-[0_30px_70px_-30px_rgba(3,20,42,0.85)]"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+            <KeyRound className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <h2
+              id="password-dialog-title"
+              className="text-xs font-bold uppercase tracking-[0.2em] text-brand"
+            >
+              {t.passwordTitle}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t.passwordLead}</p>
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          {field("current", t.currentPassword, "current-password", true)}
+          {field("next", t.newPassword, "new-password", false)}
+          {field("confirm", t.confirmPassword, "new-password", false)}
+        </div>
+
+        {error ? (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-loss/30 bg-loss-soft px-3 py-2.5 text-sm font-medium text-loss"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        ) : null}
+
+        {saved ? (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-gain/30 bg-gain-soft px-3 py-2.5 text-sm font-medium text-gain"
+          >
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+            <span>{t.passwordSaved}</span>
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose} className="px-4">
+            {t.cancel}
+          </Button>
+          <Button type="submit" disabled={busy || saved} className="gap-2 px-5">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+            {busy ? t.passwordSubmitting : t.passwordSubmit}
+          </Button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+};
+
+/** "Mot de passe" button of the shell toggles (icon only): opens the password dialog. */
+export const PasswordButton = ({ className, tone = "paper" }) => {
+  const t = COPY[authLang()] || COPY.fr;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => setOpen(true)}
+        className={cn(
+          tone === "cloth"
+            ? "text-white/75 hover:bg-white/10 hover:text-white"
+            : "text-foreground/75 hover:bg-secondary/70 hover:text-foreground",
+          className,
+        )}
+        aria-label={t.passwordOpen}
+        title={t.passwordOpen}
+      >
+        <KeyRound />
+      </Button>
+      {open ? <PasswordDialog onClose={() => setOpen(false)} /> : null}
+    </>
   );
 };

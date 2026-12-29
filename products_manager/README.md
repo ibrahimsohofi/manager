@@ -28,6 +28,10 @@ and drugstores in Morocco.
 - Create, edit, duplicate and delete products
 - Categories with French and Arabic names
 - Purchase price, selling price, unit, brand, supplier, shelf location
+- **Supplier link**: `supplier` (name, shown everywhere) and `supplier_id` (id of the supplier in
+  the sales database). A product created from the supplier page of `sales_manager`
+  (`/suppliers/:id/notes`, *Produits du fournisseur*) arrives with both fields set, and
+  `GET /api/products?supplierId=<id>` lists the products of one supplier
 - SKU, barcode, weight, dimensions, warranty and tags
 - Product image upload served from the API `uploads/` folder
 
@@ -53,12 +57,37 @@ and drugstores in Morocco.
 - Light / dark theme, toast notifications, animated SOHOFI BRICO loading logo
 
 ### Recent and not-found screens
-- **Récemment consultés**: the products opened on this device, shown as a grid on the dashboard
-  to reopen them in one click (stored locally, cleared with one button)
+- **Récemment consultés**: the product pages opened, shown on the dashboard as a **swipeable
+  carousel** (Embla: drag / touch swipe + prev / next arrows, card widths adapted to the screen).
+  Each card links to `/view/product/:id` (routing state `from: "recently-viewed"`), shows stock
+  status and "viewed … ago", and can be removed with its ✕; **Effacer** clears the list
+  (confirmation dialog). Behaviour:
+
+  | Aspect | Detail |
+  | --- | --- |
+  | Storage | database table `recently_viewed` (`product_id` PK, `viewed_at`, `view_count`, FK to `products` ON DELETE CASCADE), created at API start like the other tables. `localStorage` (`products_manager.recentlyViewed`) is only an offline mirror of the last known list |
+  | Recording | opening `/view/product/:id` calls `POST /api/recently-viewed` (upsert: `viewed_at = NOW()`, `view_count + 1`); the list is refreshed from the server on mount, so every device of the shop sees the same list |
+  | Weekly reset | entries disappear at the **start of the week: Monday 00:00:01** local time (12:00:01 AM). `GET`/`POST`/`DELETE /api/recently-viewed` first delete rows with `viewed_at < start of the current week`; the dashboard also hides expired entries and the hook re-syncs when the week turns while the page is open. The header shows the next reset ("Se vide le lundi 4 janvier à 00:00:01"). Move the moment with `RECENT_WEEK_RESET` in `backend/server.js` and `src/lib/recentlyViewed.ts` |
+  | Offline | if the API does not answer, the list of the last consultation is shown with a "Base injoignable" notice |
+  | Counters | count pill in the header, "consulté à l'instant" / "consulté il y a N minutes" (date-fns, `fr` / `ar-MA`) |
 - **Produit non trouvé**: a restyled 404 page with a **Rechercher un autre produit** box — type a
   name to list up to 6 matches, or an `@ID` to jump straight to that product; loading, no-match
   and server-error states are handled
 - Unknown URLs redirect to the dashboard instead of rendering a blank page
+
+### Admin login
+- The whole app sits behind the admin session of the suite (`shared/auth/index.cjs` at the repo
+  root, cookie `sohofi_session`): `AuthGate.tsx` wraps `<App />` in `src/main.tsx` and renders
+  nothing of the catalogue until `GET /api/auth/me` answers `authenticated: true`. Without a
+  session the login card is shown (`POST /api/auth/login` -> HttpOnly cookie, 7 days)
+- Once signed in, the navbar adds a **Mot de passe** button (change the password of the logged-in
+  account: `POST /api/auth/password`, current / new / confirm, 8 characters minimum, FR / AR) and
+  a **Déconnexion** button (`POST /api/auth/logout`)
+- The auth routes are mounted on the products API (`/api/auth/*`), so the Vite proxy keeps the
+  cookie first-party. Accounts live in `bricojamal.users` (`AUTH_DB_NAME` overrides); first boot
+  creates `admin` with `ADMIN_PASSWORD` or a random password printed once in the API log; reset
+  with `bun scripts/set-admin-password.mjs` at the repo root. The API routes themselves do not
+  check the cookie (keep the API on the shop LAN)
 
 ### Internationalisation
 - French (default) and Arabic with full RTL layout
@@ -77,6 +106,7 @@ and drugstores in Morocco.
 | i18n | i18next, react-i18next |
 | Build | Vite 6, TypeScript 5.6, Biome 1.9 |
 | API | Express 4, mysql2, Multer, dotenv |
+| Carousel | `embla-carousel-react` (Récemment consultés) |
 | Mobile | Capacitor 7 (Android, app id `com.drogueriejamal.inventory`) |
 
 ---
@@ -136,20 +166,22 @@ products_manager/
 │   ├── components/
 │   │   ├── ui/                    shadcn/ui primitives + LazyImage, Pagination,
 │   │   │                          Spinner, VirtualizedTable
-│   │   ├── Navbar.tsx             Top bar, search, language and theme switchers
+│   │   ├── Navbar.tsx             Top bar, search, language / theme / password / logout buttons
+│   │   ├── AuthGate.tsx           Admin login screen, useAuth(), PasswordButton/Dialog, LogoutButton
 │   │   ├── ProductTable.tsx       Main listing with sorting and bulk selection
 │   │   ├── ProductForm.tsx        Create / edit form (React Hook Form + Zod)
 │   │   ├── ProductHoverModal.tsx  Quick preview on hover
 │   │   ├── ViewProduct.tsx        Full product page
 │   │   ├── ProductNotFound.tsx    404 page + "Rechercher un autre produit" retry box
-│   │   ├── RecentlyViewedProducts.tsx  Products opened on this device
+│   │   ├── RecentlyViewedProducts.tsx  Récemment consultés: Embla carousel of recent products
 │   │   ├── LogoLoader.tsx         Animated SOHOFI BRICO loading logo
 │   │   ├── AnimatedLogo.tsx       Logo animation (same source as the other apps)
 │   │   ├── PriceHistory.tsx       Price change timeline
 │   │   ├── QRCodeComponent.tsx    Shelf-label QR codes
 │   │   ├── CategoryFilter.tsx     Category dropdown
 │   │   └── theme-provider.tsx     next-themes wrapper
-│   ├── hooks/                     useProducts, useDebounce
+│   ├── hooks/                     useProducts, useDebounce, useRecentlyViewed (DB sync + weekly reset)
+│   ├── lib/recentlyViewed.ts      weekly reset helpers (recentWeekStart, nextRecentWeekReset), local mirror, API sync
 │   ├── i18n/locales/              fr.json, ar.json
 │   ├── services/api.ts            Typed API client
 │   ├── types/index.ts             Product, Category, API response types
@@ -185,9 +217,9 @@ served statically from `/uploads/<file>`.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | Database connection status |
-| `GET` | `/api/products` | Paginated list. Query: `search` (name, SKU, barcode or `@id`), `category` (id or `all`), `stockStatus` (`in_stock\|low\|out`), `page`, `limit` (≤ 100), `sortBy`, `sortOrder` → `{ products, pagination: { currentPage, totalPages, totalItems, itemsPerPage, hasNextPage, hasPrevPage } }` |
+| `GET` | `/api/products` | Paginated list. Query: `search` (name, SKU, barcode or `@id`), `category` (id or `all`), `stockStatus` (`in_stock\|low\|out`), `supplierId` (products attached to that supplier, `products.supplier_id`), `page`, `limit` (≤ 100), `sortBy`, `sortOrder` → `{ products, pagination: { currentPage, totalPages, totalItems, itemsPerPage, hasNextPage, hasPrevPage } }` |
 | `GET` | `/api/products/:id` | One product with category name and its last price changes |
-| `POST` | `/api/products` | Create. Body: `name`, `category_id`, `purchase_price`, `selling_price`, `remaining_stock`, `min_stock_level`, `max_stock_level`, `sku`, `barcode`, `unit`, `image_url`, ... |
+| `POST` | `/api/products` | Create. Body: `name`, `category_id`, `purchase_price`, `selling_price`, `remaining_stock`, `min_stock_level`, `max_stock_level`, `sku`, `barcode`, `unit`, `image_url`, `supplier` (name), `supplier_id` (supplier of the sales database), ... |
 | `PUT` | `/api/products/:id` | Update (the id can also travel in the body of `PUT /api/products`) |
 | `DELETE` | `/api/products/:id` | Delete (or `DELETE /api/products` with the id in the query string) |
 | `GET` | `/api/categories` | Categories with French and Arabic names |
@@ -223,6 +255,29 @@ served statically from `/uploads/<file>`.
 Sale recording and stock updates run in a transaction: stock is decremented, a `stock_movements`
 row is written and the product's `price_history` is updated when a price differs. The logic of
 the batch and stock-changes helpers is unit-tested (`node --test tests/stockChanges.test.js`).
+
+### Recently viewed — `/api/recently-viewed`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/recently-viewed` | Purges the entries older than Monday 00:00:01 of the current week, then `{ success, items, weekStart, weekReset }`. Item: `{ id, name, sku, barcode, categoryName, imageUrl, remainingStock, minStockLevel, viewedAt }`, newest first |
+| `POST` | `/api/recently-viewed` | Body `{ productId }` (404 when the product does not exist): upsert viewed now, `view_count + 1`, returns the refreshed list |
+| `DELETE` | `/api/recently-viewed/:productId` | Removes one product from the list |
+| `DELETE` | `/api/recently-viewed` | Clears the list (all products) |
+
+`weekReset` is `{ weekday: 1, hour: 0, minute: 0, second: 1 }` (Monday 00:00:01, local time).
+
+### Admin login — `/api/auth` (shared module `shared/auth/index.cjs`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/auth/login` | `{ username, password }` -> `{ authenticated, user }` + `Set-Cookie: sohofi_session` (HttpOnly, 7 days) |
+| `GET` | `/api/auth/me` | `{ authenticated, user? }` (`cache-control: no-store`) |
+| `POST` | `/api/auth/logout` | Clears the cookie |
+| `POST` | `/api/auth/password` | `{ currentPassword, newPassword }` -> `{ success }` (session required, 8 characters minimum) |
+
+Environment: `ADMIN_PASSWORD` (first boot only), `AUTH_SECRET` (cookie signature, same value on
+the three APIs), `AUTH_DB_NAME` (database of the shared `users` table, default `bricojamal`).
 
 ---
 

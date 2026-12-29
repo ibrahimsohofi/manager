@@ -202,7 +202,8 @@ signed, `HttpOnly` cookie (`sohofi_session`) valid on every port of the host.
   the `ADMIN_PASSWORD` environment variable; without it a random 16-character password is
   generated and **printed once in the API log** (`🔑 Generated admin password: …`). There is no
   hard-coded default password; write it down, then change it.
-- **Change it**: launcher → **Mot de passe** (next to *Déconnexion*), or from a terminal:
+- **Change it**: the **Mot de passe** button next to *Déconnexion* in the launcher and in each
+  app's header (products, sales, finance), or from a terminal:
 
   ```bash
   bun scripts/set-admin-password.mjs                  # asks for the new password (hidden)

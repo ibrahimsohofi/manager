@@ -27,7 +27,7 @@ import { todayISO } from "../lib/period";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Tip } from "./ui/tooltip";
-import { LogoutButton } from "./AuthGate";
+import { LogoutButton, PasswordButton } from "./AuthGate";
 
 const NAV = [
   { to: "/", key: "overview", icon: LayoutDashboard, folio: "I", end: true },
@@ -99,6 +99,7 @@ const ShellToggles = ({ tone = "paper", className }) => {
         </Button>
       </Tip>
       {/* Admin session of the suite (login gate in main.jsx) */}
+      <PasswordButton tone={tone} />
       <LogoutButton tone={tone} />
     </div>
   );

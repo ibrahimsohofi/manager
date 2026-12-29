@@ -30,6 +30,23 @@ React 18 (JSX) frontend with an Express + MySQL API, linked to the catalogue of
   paired phone page, and fill the till from it
 - **Estimates** (`/estimates`) convertible into sales, **Invoices** (`/invoices`) with reprint and
   retry, **Sales history** (`/sales-list`) with filters, deletion and Excel export
+- **Bons** (`/bills`): a document given to the client — neither a devis nor a facture. Its own
+  numbered series `BON-<year>-00001` (from `app_counters`, row `bill_<year>`), saved in `bills` +
+  `bill_items` (migration `0001_bills.sql`). Editor: date, **optional** client name
+  (`client_name`), catalogue product search + free lines, editable quantity / unit price, notes.
+  Under the table two counters are stored and printed:
+
+  | Counter | Meaning | Example (10 × product A, 5 × product B) |
+  | --- | --- | --- |
+  | **Articles** (`items_count`) | sum of the quantities | 15 |
+  | **Lignes** (`lines_count`) | number of product lines | 2 |
+  | **Total** (`total_amount`) | sum of quantity × unit price | 10 × price A + 5 × price B |
+
+  A4 print (FR / AR, RTL): logo + shop name from *Paramètres facture*
+  (`GET /api/settings/invoice`), `N° BON-…`, date, client box, table (Produit · Qté · Prix
+  unitaire · Total), TOTAL row, the two counters right under the table, thank-you line and
+  signature, shop address in the footer when it is set. Saved bons can be reopened, updated,
+  deleted, printed again.
 - **Carnet** (`/carnet`): personal ledger of who owes what, with a settlement ("Compte réglé")
   checkbox that recalculates the running balance
 - **QR labels** (`/qr-labels`) printed for shelf labels
@@ -48,10 +65,34 @@ React 18 (JSX) frontend with an Express + MySQL API, linked to the catalogue of
 
 ### Suppliers and reports
 - Suppliers, ledgers (purchase, payment, return), entry pages `/suppliers/:id/notes`
+- **Produits du fournisseur** (on `/suppliers/:id/notes`): the panel lists the products of the
+  catalogue attached to that supplier (`products.supplier_id`, `GET /api/products?supplierId=`)
+  and has a form that creates a product in the catalogue — name, category, purchase / selling
+  price, unit, stock, min stock, SKU, barcode. The supplier is attached automatically (`supplier`
+  name + `supplier_id`), so the product shows in `products_manager` and in the list
+- **Demandes d'achat** (`/purchase-requests`): what I want to buy and how many. Saved as
+  `DA-<year>-00001`, exported as a real Excel workbook (`.xlsx`, **exceljs**) the supplier fills
+  with the prices, then imported back:
+
+  | Step | What happens |
+  | --- | --- |
+  | Télécharger le fichier Excel | `GET /api/purchase-requests/:id/xlsx` — title block (référence, date, fournisseur), table N° · Réf. · Désignation · Quantité · Unité · **Prix unitaire (MAD)** · **Total (MAD)**, the price column highlighted yellow (*Colonne à remplir par le fournisseur*), line totals as live formulas `=D8*F8`, grand total `=ROUND(SUM(G8:G10),2)`, counters Articles / Lignes, the note |
+  | The supplier types the prices | in Excel or LibreOffice (numbers, or text such as `9,90`) |
+  | Importer le fichier rempli | `POST /api/purchase-requests/:id/import` (base64 in JSON, 10 MB limit): prices stored per line, line totals / total / counters recalculated, status **Chiffrée par le fournisseur**, `priced_at` set. A file without prices answers `NO_PRICES` |
+  | Créer l'achat au fournisseur | `POST /api/purchase-requests/:id/to-ledger`: adds the total as a `purchase` entry in the supplier ledger (`supplier_transactions`), remembered in `ledger_entry_id` |
+
+  Status flow: `draft` -> `sent` (button *Marquer comme envoyée*) -> `priced` (file imported) /
+  `cancelled`. Tables `purchase_requests` + `purchase_request_items` (migration
+  `0002_purchase_requests.sql`).
 - Reports (`/reports`): daily, period and per-product figures
 - Phone scanner pairing (`PairPhoneDialog`) served over HTTPS on port 3443
 
 ### Cross-cutting
+- **Admin login** (shared with the other apps): the app renders nothing before `GET /api/auth/me`
+  answers — `AuthGate.jsx` shows the login card (`POST /api/auth/login` -> HttpOnly cookie
+  `sohofi_session`), then the shell adds a **Mot de passe** button (change the password of the
+  logged-in account: `POST /api/auth/password`, current / new / confirm, 8 characters minimum) and
+  a **Déconnexion** button (`POST /api/auth/logout`). See `shared/auth/index.cjs` at the repo root
 - **Animated loading logo** (SOHOFI BRICO animation from
   [`ibrahimsohofi/animate_logo`](https://github.com/ibrahimsohofi/animate_logo)) instead of
   spinners for real data loading — sales list, catalogue / stock, reports, customers, dialogs,
@@ -70,7 +111,7 @@ React 18 (JSX) frontend with an Express + MySQL API, linked to the catalogue of
 | Forms | React Hook Form + Zod |
 | i18n | i18next, react-i18next (`src/i18n/locales/fr.json`, `ar.json`) |
 | Build | Vite 6, Biome 1.9, Capacitor 7 (Android) |
-| API | Express 4, mysql2, dotenv, cors, html5-qrcode, selfsigned |
+| API | Express 4, mysql2, dotenv, cors, html5-qrcode, selfsigned, **exceljs** (Demandes d'achat `.xlsx`) |
 
 ---
 
@@ -151,6 +192,9 @@ Run inside `sales_manager/server/`:
 | `VITE_HEALTH_CHECK_INTERVAL` | `30000` | Connection health poll (ms) |
 | `VITE_SYNC_POLL_INTERVAL` | `5000` | Real-time stock poll (ms) |
 | `VITE_MAX_RETRIES` | `3` | Retry attempts with exponential backoff |
+| `ADMIN_PASSWORD` | _(random)_ | Password of the `admin` account created on the **first** boot of any API (ignored once the account exists) |
+| `AUTH_SECRET` | dev fallback | Signs the `sohofi_session` cookie (same value on the three APIs) |
+| `AUTH_DB_NAME` | `bricojamal` | Database holding the shared `users` table |
 
 ---
 
@@ -173,7 +217,11 @@ sales_manager/
 │   │   ├── CustomerPicker.jsx      Customer autocomplete
 │   │   ├── Estimates.jsx           Estimates convertible into sales
 │   │   ├── Invoices.jsx            Invoices, reprint / retry
+│   │   ├── Bills.jsx               Bons: editor + A4 print (buildBillHtml) + saved list
+│   │   ├── PurchaseRequests.jsx    Demandes d'achat: editor, Excel download / import, list
 │   │   ├── Suppliers.jsx           Suppliers + SupplierLedgerShared.jsx
+│   │   ├── SupplierProductsPanel.jsx  Products of a supplier + add-to-catalogue form (on /suppliers/:id/notes)
+│   │   ├── AuthGate.jsx            Admin login screen, useAuth(), PasswordButton/Dialog, LogoutButton
 │   │   ├── Carnet.jsx              Personal ledger (Carnet, CarnetPerson, CarnetShared)
 │   │   ├── QrSale.jsx / QrScanner.jsx / QrLabels.jsx   QR flows
 │   │   ├── PairPhoneDialog.jsx     Phone scanner pairing
@@ -183,14 +231,17 @@ sales_manager/
 │   │   ├── AnimatedLogo.tsx        Logo animation (same source as the other apps)
 │   │   └── ui/                     Radix-based primitives + Spinner
 │   ├── i18n/locales/               fr.json, ar.json
+│   ├── lib/                        bills.js, purchaseRequests.js, supplierProducts.js, supplierLedger.js, estimates.js, print.js, …
 │   ├── services/                   API + integration clients
 │   ├── App.jsx                     Routes
 │   └── index.css                   Tailwind layers + theme tokens
 ├── server/
 │   ├── server.js                   Express entry (HTTPS phone scanner on 3443)
 │   ├── config/                     Database and env
-│   ├── controllers/ models/        Customers, sales, suppliers, invoices, carnet, wishlist
-│   ├── routes/                     sales, customers, products, suppliers, integration, ...
+│   ├── controllers/ models/        Customers, sales, suppliers, invoices, carnet, wishlist, bills, purchase requests
+│   ├── routes/                     sales, customers, products, suppliers, integration, bills, purchaseRequests, ...
+│   ├── migrations/                 0001_bills.sql, 0002_purchase_requests.sql
+│   ├── utils/                      invoice.js, supplierLedger.js, purchaseRequestExcel.js (exceljs export / read)
 │   ├── middleware/                 Auth, validation, errors
 │   ├── migrations/                 Incremental SQL/JS schema versions
 │   ├── tests/                      Server unit tests (`node --test`)
@@ -208,13 +259,15 @@ sales_manager/
 | `/sales-list` | Sales history |
 | `/estimates` | Estimates |
 | `/invoices` | Invoices |
+| `/bills` | **Bons** (bill: logo, date, optional client, lines, total, articles / lignes counters) |
 | `/qr-sale` | QR sale (scanner) |
 | `/qr-labels` | QR shelf labels |
 | `/inventory` | Inventory |
 | `/outofstock` | Out of stock |
 | `/customers` , `/customers/:customerId` | Customers, customer page |
 | `/customers/:customerId/wishlist` | Customer wishlist |
-| `/suppliers` , `/suppliers/:supplierId/notes` | Suppliers, ledger entry |
+| `/suppliers` , `/suppliers/:supplierId/notes` | Suppliers, ledger entry + **Produits du fournisseur** panel |
+| `/purchase-requests` | **Demandes d'achat** (Excel file filled by the supplier, then imported) |
 | `/carnet` , `/carnet/:contactId` | Personal ledger |
 | `/reports` | Reports |
 | `*` | Redirects to `/` |
@@ -238,9 +291,55 @@ The Express API in [`server/server.js`](./server/server.js) listens on **http://
 | `/api/carnet` | `server/routes/carnet.js` |
 | `/api/remote-scanner` | `server/routes/remoteScanner.js` |
 | `/api/invoices` | `server/routes/invoices.js` |
+| `/api/bills` | `server/routes/bills.js` |
+| `/api/purchase-requests` | `server/routes/purchaseRequests.js` |
 | `/api/settings` | `server/routes/settings.js` |
+| `/api/auth` | `shared/auth/index.cjs` (login, me, logout, password) |
 
-There is no authentication layer on the API; the phone scanner uses its own pairing tokens.
+The **pages** are behind the admin login of the suite (cookie `sohofi_session`): without it the
+app shows the login screen and calls no route below. The API routes themselves do not check the
+cookie (keep the API on the shop LAN); the phone scanner uses its own pairing tokens.
+
+### Admin login — `/api/auth` (shared module `shared/auth/index.cjs`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/auth/login` | `{ username, password }` -> `{ authenticated, user }` + `Set-Cookie: sohofi_session` (HttpOnly, 7 days). 401 `invalid_credentials`, 403 `account_disabled`, 429 after 10 failures / IP / 10 min |
+| `GET` | `/api/auth/me` | `{ authenticated, user? }` — never 401 (the UI needs a plain answer) |
+| `POST` | `/api/auth/logout` | Clears the cookie |
+| `POST` | `/api/auth/password` | `{ currentPassword, newPassword }` -> `{ success }` (session required, 8 characters minimum, scrypt re-hash) |
+
+Accounts live in `bricojamal.users` (scrypt hashes). The first boot of any API creates `admin`
+with `ADMIN_PASSWORD`, or a random password printed once in the API log. Reset from a terminal:
+`bun scripts/set-admin-password.mjs` (repo root). Same endpoints on the products and finance APIs.
+
+### Bons — `/api/bills`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/bills` | `{ success, bills: [...] }` newest first (counters + total, no lines) |
+| `GET` | `/api/bills/:id` | `{ success, bill: { ...bill, items: [...] } }` |
+| `POST` | `/api/bills` | `{ bill_date, client_name?, notes?, items: [{ product_id?, name, quantity, unit_price }] }` -> `BON-<year>-NNNNN`, counters and total computed server-side |
+| `PUT` | `/api/bills/:id` | Same body; lines are replaced, number kept |
+| `DELETE` | `/api/bills/:id` | Deletes the bill and its lines (FK cascade) |
+
+### Demandes d'achat — `/api/purchase-requests`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/purchase-requests` | `{ success, requests: [...] }` |
+| `GET` | `/api/purchase-requests/:id` | Request + lines |
+| `POST` / `PUT` / `DELETE` | `/api/purchase-requests[/:id]` | Create (`DA-<year>-NNNNN`), update (lines replaced), delete |
+| `POST` | `/:id/status` | `{ status: draft \| sent \| priced \| cancelled }` |
+| `GET` | `/:id/xlsx` | Excel workbook (`.xlsx`, attachment `DA-….xlsx`); `?labels=` localised texts |
+| `POST` | `/:id/import` | `{ fileBase64 }` -> stores the supplier prices, recalculates totals and counters, status `priced`. 400 `NO_PRICES` when the price column is empty |
+| `POST` | `/:id/to-ledger` | Creates the supplier ledger purchase from the total -> `{ request, entry }`; 400 `NO_SUPPLIER` / `NO_TOTAL` |
+
+### Supplier products (catalogue side)
+
+The supplier panel on `/suppliers/:id/notes` talks to the **products API** (`/api/products` on the
+catalogue, proxied by Vite): `GET /api/categories`, `POST /api/products` with `supplier` (name) and
+`supplier_id`, `GET /api/products?supplierId=<id>` (client: `src/lib/supplierProducts.js`).
 
 ### Sales — `/api/sales`
 
@@ -340,6 +439,17 @@ cd server && bun run test     # node --test, no database needed
   after pulling if it is missing.
 - The phone scanner serves a self-signed certificate on port 3443; open it once on the phone and
   accept the warning.
+- `exceljs` is a dependency of `sales_manager/server` (not of the frontend): run `bun install` in
+  `server/` after pulling if the Excel download / import fails.
+- Schema changes for the new pages are versioned files applied at API start (`DB_AUTO_MIGRATE`,
+  default `true`): `server/migrations/0001_bills.sql` (`bills`, `bill_items`) and
+  `server/migrations/0002_purchase_requests.sql` (`purchase_requests`,
+  `purchase_request_items`). Back up `bricojamal` before migrating a shop database
+  (`bun run db:status` lists pending versions).
+- The admin login is the suite-wide one (`shared/auth/index.cjs`, cookie `sohofi_session`): same
+  account as the launcher and the other two apps. With the root `bun run dev`, the Vite proxy sends
+  `/api/auth/*` to this API (`:3001`). Existing sessions stay valid for 7 days after a password
+  change.
 
 ---
 
