@@ -46,8 +46,9 @@ const absoluteUrl = (value) => {
   return new URL(text, window.location.origin).href;
 };
 
+// Exported so the A4 template can be rendered/tested on its own (see the print check).
 /** A4 print template of the bill: logo, date, optional client, table, total, items / lines. */
-const buildBillHtml = (bill, { lang, currency, settings, labels, origin }) => {
+export const buildBillHtml = (bill, { lang, currency, settings, labels }) => {
   const rtl = lang === "ar";
   const totals = billTotals(bill);
   const money = (value) =>
@@ -151,7 +152,7 @@ const buildBillHtml = (bill, { lang, currency, settings, labels, origin }) => {
     ${bill.notes ? `<div class="notes"><b>${escapeHtml(labels.notes)}</b><br/>${escapeHtml(bill.notes).replace(/\n/g, "<br/>")}</div>` : ""}
 
     <div class="closing"><span>${escapeHtml(labels.thankYou)}</span><span class="sign">${escapeHtml(labels.signature)}</span></div>
-    <div class="footer"><div class="address">${escapeHtml(settings.store_address || origin || "")}</div></div>
+    ${settings.store_address ? `<div class="footer"><div class="address">${escapeHtml(settings.store_address)}</div></div>` : ""}
   </div></body></html>`;
 };
 
@@ -386,7 +387,6 @@ export default function Bills() {
       buildBillHtml(draft, {
         lang,
         currency,
-        origin: window.location.host,
         settings: {
           ...shop,
           store_name: String(shop.store_name || "").trim() || t("app.title"),
@@ -394,7 +394,7 @@ export default function Bills() {
         },
         labels: {
           title: tr("document"),
-          number: tr("document"),
+          number: tr("doc.number"),
           date: tr("date"),
           client: tr("client"),
           product: tr("table.product"),
