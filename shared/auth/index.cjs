@@ -24,7 +24,19 @@ const DEFAULT_SECRET = "sohofi-brico-lan-session-secret";
 // First boot only: the account created when the users table has no admin yet.
 const DEFAULT_USERNAME = "admin";
 const DEFAULT_EMAIL = "admin@sohofi.local";
-const DEFAULT_PASSWORD = "admin123";
+// No hard-coded password: on first boot the admin password comes from ADMIN_PASSWORD, or is
+// generated at random and printed once in the API log (the owner then changes it from the
+// launcher's "Mot de passe" dialog or with `bun scripts/set-admin-password.mjs`).
+const MIN_PASSWORD_LENGTH = 8;
+const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+
+/** Random password for the first boot (`ADMIN_PASSWORD` overrides it). */
+const generatePassword = (length = 16) => {
+  const bytes = crypto.randomBytes(length);
+  let out = "";
+  for (let i = 0; i < length; i += 1) out += PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
+  return out;
+};
 
 const SCRYPT_PREFIX = "scrypt";
 const SCRYPT_KEYLEN = 64;
@@ -132,8 +144,12 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     return rows;
   };
 
-  /** Creates the users table when missing and seeds the default admin on first boot. Never throws. */
-  const ensureAdmin = async ({ password = process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD } = {}) => {
+  /**
+   * Creates the users table when missing and seeds the admin account on first boot. Never throws.
+   * The password is `options.password`, else ADMIN_PASSWORD, else a random one (returned once so
+   * the caller can print it in its log).
+   */
+  const ensureAdmin = async ({ password } = {}) => {
     try {
       await run(`
         CREATE TABLE IF NOT EXISTS ${table} (
@@ -154,14 +170,21 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
       `);
       const [row] = await run(`SELECT COUNT(*) AS n FROM ${table}`);
       if (Number(row?.n) > 0) return { created: false };
-      const passwordHash = await hashPassword(password);
+      const fromEnv = password || process.env.ADMIN_PASSWORD || "";
+      const generated = fromEnv ? "" : generatePassword();
+      const secretPassword = fromEnv || generated;
+      const passwordHash = await hashPassword(secretPassword);
       await run(
         `INSERT INTO ${table} (username, email, password_hash, first_name, role, is_active)
          VALUES (?, ?, ?, ?, 'admin', 1)`,
         [DEFAULT_USERNAME, DEFAULT_EMAIL, passwordHash, "Administrateur"]
       );
       log(`🔐 Admin account created: username "${DEFAULT_USERNAME}" (users table ${table})`);
-      return { created: true };
+      if (generated) {
+        log(`🔑 Generated admin password: ${generated}`);
+        log("   Write it down, then change it: launcher → Mot de passe, or bun scripts/set-admin-password.mjs");
+      }
+      return { created: true, generatedPassword: generated || undefined };
     } catch (error) {
       log(`⚠️  Admin account check skipped: ${error.message}`);
       return { created: false, error };
@@ -309,17 +332,75 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     return res.json({ authenticated: false });
   };
 
+  /**
+   * POST /api/auth/password { currentPassword, newPassword }
+   * Changes the password of the logged-in account. The session stays valid (same signed cookie).
+   */
+  const changePassword = async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const session = getSession(req);
+    if (!session) return res.status(401).json({ authenticated: false, error: "authentication_required" });
+
+    const currentPassword = String(req.body?.currentPassword ?? req.body?.current ?? "");
+    const newPassword = String(req.body?.newPassword ?? req.body?.next ?? "");
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "missing_password" });
+    }
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: "password_too_short", minLength: MIN_PASSWORD_LENGTH });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ error: "password_unchanged" });
+    }
+
+    const ip = clientIp(req);
+    if (tooManyAttempts(ip)) {
+      return res.status(429).json({ error: "too_many_attempts" });
+    }
+    try {
+      const [row] = await run(`SELECT id, password_hash FROM ${table} WHERE id = ? LIMIT 1`, [session.sub]);
+      if (!row) return res.status(401).json({ authenticated: false, error: "authentication_required" });
+      const ok = await verifyPassword(currentPassword, row.password_hash);
+      if (!ok) {
+        noteFailure(ip);
+        return res.status(401).json({ error: "invalid_current_password" });
+      }
+      const passwordHash = await hashPassword(newPassword);
+      await run(`UPDATE ${table} SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [
+        passwordHash,
+        row.id,
+      ]);
+      attempts.delete(ip);
+      return res.json({ success: true, authenticated: true });
+    } catch (error) {
+      log(`⚠️  password change failed: ${error.message}`);
+      return res.status(503).json({ error: "auth_unavailable" });
+    }
+  };
+
   /** Middleware: 401 unless a valid session cookie is present (available for API protection). */
   const requireAuth = (req, res, next) => {
     if (getSession(req)) return next();
     return res.status(401).json({ error: "authentication_required" });
   };
 
-  return { login, me, logout, requireAuth, getSession, ensureAdmin, hashPassword, verifyPassword, COOKIE_NAME };
+  return {
+    login,
+    me,
+    logout,
+    changePassword,
+    requireAuth,
+    getSession,
+    ensureAdmin,
+    hashPassword,
+    verifyPassword,
+    COOKIE_NAME,
+    MIN_PASSWORD_LENGTH,
+  };
 };
 
 /**
- * Express adapter: mounts /api/auth/login, /api/auth/me and /api/auth/logout on an app.
+ * Express adapter: mounts /api/auth/login, /api/auth/me, /api/auth/logout, /api/auth/password.
  * @param {object} app - express app (or router)
  * @param {{prefix?: string, auth: ReturnType<typeof createAuth>}} options
  */
@@ -327,6 +408,7 @@ const mountAuth = (app, { prefix = "/api/auth", auth }) => {
   app.post(`${prefix}/login`, auth.login);
   app.get(`${prefix}/me`, auth.me);
   app.post(`${prefix}/logout`, auth.logout);
+  app.post(`${prefix}/password`, auth.changePassword);
 };
 
 module.exports = {
@@ -335,7 +417,8 @@ module.exports = {
   parseCookies,
   hashPassword,
   verifyPassword,
+  generatePassword,
   COOKIE_NAME,
   DEFAULT_USERNAME,
-  DEFAULT_PASSWORD,
+  MIN_PASSWORD_LENGTH,
 };

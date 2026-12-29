@@ -1,5 +1,5 @@
 import { APPS, PREVIEW_GATEWAY, quickLinkUrl } from "./apps.js";
-import { currentUser, fetchSession, logout, mountAuthGate } from "./auth.js";
+import { currentUser, fetchSession, logout, mountAuthGate, openPasswordDialog } from "./auth.js";
 import { buildHelp, fillHelp, renderHelpStatus, toggleHelp } from "./help.js";
 import { MESSAGES } from "./i18n.js";
 import { APP_ICONS, ARROW_ICON, QUICK_ICONS } from "./icons.js";
@@ -369,13 +369,18 @@ function mountSignOut() {
   if (user?.name && user.name !== user.username) name.title = user.name;
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "signout-btn";
-  button.dataset.i18n = "auth.signOut";
-  button.addEventListener("click", () => {
-    button.disabled = true;
+  button.className = "signout-btn signout-btn-password";
+  button.dataset.i18n = "auth.passwordOpen";
+  button.addEventListener("click", () => openPasswordDialog());
+  const out = document.createElement("button");
+  out.type = "button";
+  out.className = "signout-btn";
+  out.dataset.i18n = "auth.signOut";
+  out.addEventListener("click", () => {
+    out.disabled = true;
     logout();
   });
-  wrap.append(name, button);
+  wrap.append(name, button, out);
   side.append(wrap);
 }
 

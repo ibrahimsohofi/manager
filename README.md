@@ -166,12 +166,14 @@ Then open the launcher at **http://localhost:5170** and pick an app (click or pr
 > Before starting, `scripts/ensure-mysql.mjs` starts the local MySQL/MariaDB service if nothing
 > listens on :3306.
 > The gateway forwards every request (and the Vite HMR websocket) to the selected app and adds a
-> small **Aperçu · Produits / Ventes / Finances** pill to its pages, so the preview can switch
-> between `products_manager`, `sales_manager` and `finance_manager` (the choice is kept in the
-> `same_preview_app` cookie, `GET /__switch/products`, `/__switch/sales` or `/__switch/finance`;
-> add `?to=/customers/12` to open a deep link). The finance app is still PIN-locked inside the
-> preview: the first visit asks to create the PIN (4 to 8 digits). It expects MySQL/MariaDB on
-> `localhost:3306` with the databases imported. On a shop machine use `bun run dev:all`
+> small **Aperçu · Accueil / Produits / Ventes / Finances** pill to its pages, so the preview can
+> switch between the launcher (`:5186`), `products_manager`, `sales_manager` and
+> `finance_manager` (the choice is kept in the `same_preview_app` cookie, `GET
+> /__switch/launcher`, `/__switch/products`, `/__switch/sales` or `/__switch/finance`; add
+> `?to=/customers/12` to open a deep link). The preview opens on the **launcher**, which asks for
+> the admin login (see [Admin login](#admin-login)). The finance app is still PIN-locked inside
+> the preview: the first visit asks to create the PIN (4 to 8 digits). It expects MySQL/MariaDB
+> on `localhost:3306` with the databases imported. On a shop machine use `bun run dev:all`
 > (launcher + apps on their own ports).
 
 Or start a single app:
@@ -184,6 +186,42 @@ cd sales_manager    && bun run dev     # sales app + its API
 
 Without the switcher: `bun run dev:products` runs `products_manager` alone on :5173 and
 `bun run dev:sales` runs `sales_manager` alone on :5173.
+
+---
+
+## Admin login
+
+All four pages (launcher, `products_manager`, `sales_manager`, `finance_manager`) ask for the
+admin login before showing anything: opening any of them without a valid session shows the login
+screen (`Connexion administrateur`) instead. One login opens everything — the session is a single
+signed, `HttpOnly` cookie (`sohofi_session`) valid on every port of the host.
+
+- **Account store**: the `users` table of the sales database (`bricojamal.users` by default,
+  `AUTH_DB_NAME` overrides the database). Passwords are hashed with `scrypt` (per-user salt).
+- **First boot**: the account `admin` is created when the table is empty. Its password comes from
+  the `ADMIN_PASSWORD` environment variable; without it a random 16-character password is
+  generated and **printed once in the API log** (`🔑 Generated admin password: …`). There is no
+  hard-coded default password; write it down, then change it.
+- **Change it**: launcher → **Mot de passe** (next to *Déconnexion*), or from a terminal:
+
+  ```bash
+  bun scripts/set-admin-password.mjs                  # asks for the new password (hidden)
+  bun scripts/set-admin-password.mjs --user admin     # another account
+  echo "my-new-password" | bun scripts/set-admin-password.mjs
+  ```
+
+  Minimum 8 characters. Existing sessions stay valid for 7 days.
+- **Endpoints** (mounted on each of the three APIs, so `/api/auth/*` answers on every port):
+  `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`,
+  `POST /api/auth/password`. Failed logins are throttled (10 per IP per 10 minutes).
+- **Session secret**: `AUTH_SECRET` on the APIs; without it a shared development fallback is used
+  so the three APIs accept each other's cookies on a fresh checkout. Set a real secret on a shop
+  machine.
+- The finance app keeps its own PIN lock **after** the admin login (it protects the figures on a
+  shared till). The module is [`shared/auth/index.cjs`](./shared/auth/index.cjs) (CommonJS, no
+  dependency, used by the CommonJS products API and the two ESM APIs).
+- The APIs themselves (product, sales, finance routes) are not protected by the cookie: the gate
+  is in the pages. Keep the APIs on the shop LAN, behind a reverse proxy if they are exposed.
 
 ---
 
@@ -210,6 +248,11 @@ animated logo on its startup screen) that links to the three apps.
   Apps that do not answer are shown as *Hors ligne* with the command to start them.
 - **Language**: FR / ع toggle (Arabic switches the page to RTL). The choice is remembered on this PC.
 - **Keyboard**: `1`, `2`, `3` (top row or numpad) open products, sales, finance.
+- **Admin session**: the launcher is the login screen of the suite (see
+  [Admin login](#admin-login)). Once signed in, the top bar shows the account name with
+  **Mot de passe** (change the password) and **Déconnexion** (clears the shared cookie). In the
+  hosted preview (`scripts/preview-gateway.mjs`) the app tags open `/__switch/<app>` instead of
+  their own port, and the online check is skipped (the gateway serves every app on one port).
 
 ---
 
@@ -261,6 +304,9 @@ machine that already had `node_modules`, run `bun install` in those two folders.
 | `DB_NAME` | `products_manager` | Catalogue database |
 | `MAX_FILE_SIZE` | `5000000` | Max product image size in bytes |
 | `CORS_ORIGINS` | `http://localhost:5173,...` | Comma-separated allowed origins |
+| `ADMIN_PASSWORD` | _(random)_ | Password of the `admin` account created on the **first** boot (ignored once the account exists) |
+| `AUTH_SECRET` | dev fallback | Signs the `sohofi_session` cookie. Use the **same** value on the three APIs; change it to log everyone out |
+| `AUTH_DB_NAME` | `bricojamal` | Database holding the shared `users` table |
 
 **sales_manager/server/.env**
 
@@ -276,6 +322,12 @@ machine that already had `node_modules`, run `bun install` in those two folders.
 | `VITE_HEALTH_CHECK_INTERVAL` | `30000` | Connection health poll (ms) |
 | `VITE_SYNC_POLL_INTERVAL` | `5000` | Real-time stock poll (ms) |
 | `VITE_MAX_RETRIES` | `3` | Retry attempts with exponential backoff |
+| `ADMIN_PASSWORD`, `AUTH_SECRET`, `AUTH_DB_NAME` | _(see products backend)_ | Same admin-login settings as above |
+
+`finance_manager/server/.env` reads the same `ADMIN_PASSWORD`, `AUTH_SECRET` and `AUTH_DB_NAME`
+variables (see [finance_manager/README.md](./finance_manager/README.md)). The root
+`bun run dev` passes none of them: the shared development fallback secret and a random first-boot
+password (printed in the API log) are used.
 
 ---
 
@@ -283,16 +335,21 @@ machine that already had `node_modules`, run `bun install` in those two folders.
 
 ```
 sohofi_brico_v2/
-├── launcher/                  Entry page: one button per app (Vite, :5170)
-│   └── src/                   main.js, apps.js (URLs), i18n.js (fr / ar), icons.js, style.css, splash.jsx
+├── launcher/                  Entry page: admin login + one button per app (Vite, :5170)
+│   └── src/                   main.js, auth.js (login + password dialog), apps.js (URLs), i18n.js (fr / ar), style.css, splash.jsx
 ├── products_manager/          Catalogue app (React + TypeScript)
 │   ├── src/                   Components, hooks, i18n, services, types
 │   └── backend/               Express API + MySQL + image uploads
 ├── sales_manager/             Sales app (React + JSX)
 │   ├── src/                   Components, i18n, integration services
 │   ├── server/                Express API (MVC: routes/controllers/models)
-│   ├── database/              Incremental SQL migrations
+│   │   └── migrations/        Versioned schema files (bills, purchase requests…)
+│   ├── database/              Incremental SQL dumps
 │   └── server.js              Standalone products API mirror
+├── finance_manager/           Expenses / profit app (React + JSX, PIN lock)
+├── shared/                    Code shared by the APIs
+│   └── auth/index.cjs         Admin login: users table, scrypt hashes, signed session cookie, /api/auth/*
+├── scripts/                   Workspace scripts (preview gateway, ensure-mysql, set-admin-password, locale check)
 ├── databases/                 Full MySQL dumps for both databases
 └── package.json               Workspace scripts (concurrently)
 ```
@@ -322,6 +379,8 @@ Run from the repository root:
 | `bun run dev:sales` | Start `sales_manager` alone (page :5173 + API :3001, catalogue API on :5000) |
 | `bun run dev:all` | Start the launcher; it starts all applications too |
 | `bun run dev:launcher` | Start only the launcher (no apps), on :5173 in the sandbox |
+| `bun scripts/set-admin-password.mjs` | Set / reset the password of an admin account (reads it hidden, or from `NEW_ADMIN_PASSWORD` / `--password` / stdin) |
+| `bun scripts/check-locales.js` → `node scripts/check-locales.js` | FR / AR key parity check of the four apps |
 
 Run inside `products_manager/` or `sales_manager/`:
 
@@ -362,6 +421,15 @@ table. Never edit an applied file: add a new version. There is no rollback: back
 - Stock levels with min/max thresholds and low-stock alerts
 - Automatic price history tracking
 - Excel export, virtualised tables, dark mode, PWA / Capacitor Android build
+- **Récemment consultés**: swipeable carousel (Embla) of the products whose page was opened, stored
+  in the `recently_viewed` table (`GET`/`POST`/`DELETE /api/recently-viewed`, `?supplierId=` filter on
+  `/api/products` too). The list is emptied every **Monday at 00:00:01** (local time, i.e. 12:00:01
+  AM): older entries are purged on read/write and hidden in the UI. Set the moment with
+  `RECENT_WEEK_RESET` in `products_manager/backend/server.js` and `src/lib/recentlyViewed.ts`.
+
+**Admin login (whole suite)**
+- One account (`bricojamal.users`, `scrypt`) and one signed cookie (`sohofi_session`): the launcher
+  and all three apps show the login screen until signed in. See [Admin login](#admin-login).
 
 **Sales (sales_manager)**
 - Dashboard with daily and period sales statistics
@@ -369,6 +437,17 @@ table. Never edit an applied file: add a new version. There is no rollback: back
 - Customers with credit limit, payments, balance and purchase history
 - Customer wishlists convertible into sales
 - Suppliers, out-of-stock list and reporting
+- **Bons** (`/bills`): a document given to the client — logo, date, optional client name, product
+  lines, prices, total and, under the table, the two counters **Articles** (sum of quantities:
+  10 × A + 5 × B = 15) and **Lignes** (number of product lines: 2). Numbered `BON-<year>-00001`,
+  saved in `bills` / `bill_items`, A4 print in FR / AR.
+- **Demandes d'achat** (`/purchase-requests`): the products to buy and their quantities, exported as an
+  Excel workbook (`.xlsx`, exceljs) where the supplier fills the highlighted **Prix unitaire**
+  column — line totals and grand total are live formulas. Re-importing the filled file recalculates
+  everything (`DA-<year>-00001`, status *Chiffrée par le fournisseur*) and can post the purchase to
+  the supplier ledger.
+- **Produits du fournisseur** on `/suppliers/:id/notes`: lists the supplier's products and adds a
+  product to the catalogue (`supplier` + `supplier_id` attached automatically).
 
 ---
 
@@ -401,10 +480,15 @@ rm -rf node_modules bun.lock && bun install
 
 ## Security notes
 
-- `.env` files are currently committed to the repository. Rotate any real credentials,
-  add `.env` to `.gitignore` and keep only `.env.example` tracked.
-- The APIs have no authentication layer. Deploy them behind a private network,
-  a reverse proxy with auth, or add one before exposing them publicly.
+- `.env` files are ignored by git (`.gitignore`): keep only the `.env.example` templates tracked
+  and never commit real credentials.
+- **Admin login** guards the pages (launcher, products, sales, finance): no session cookie, no
+  page. The API routes themselves are not behind the cookie — keep the APIs on the shop LAN or in
+  front of a reverse proxy if they are exposed. The finance app keeps its own PIN lock on top.
+- Set `AUTH_SECRET` (same value on the three APIs) and `ADMIN_PASSWORD` (first boot only) in the
+  environment on a shop machine; the first-boot password is random otherwise and printed once in
+  the API log. Change your password from the launcher (**Mot de passe**) or with
+  `bun scripts/set-admin-password.mjs`.
 - `sales_manager/server` CORS is set to `origin: '*'` for development convenience.
   Restrict it in production.
 

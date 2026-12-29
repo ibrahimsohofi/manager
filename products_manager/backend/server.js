@@ -1918,7 +1918,8 @@ app.get("/api/integration/low-stock", async (req, res) => {
 
             if (useDatabase) {
                 await initializeDatabase();
-                // First boot: create the default admin account (admin / ADMIN_PASSWORD or admin123)
+                // First boot only: create the admin account (password from ADMIN_PASSWORD, or a random
+                // one printed once in the log — never a hard-coded default)
                 await auth.ensureAdmin({password: process.env.ADMIN_PASSWORD || undefined});
             }
 

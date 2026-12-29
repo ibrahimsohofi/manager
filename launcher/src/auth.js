@@ -167,3 +167,119 @@ export function mountAuthGate({ onAuthenticated }) {
 
   window.setTimeout(() => usernameInput.focus(), 60);
 }
+
+/**
+ * "Mot de passe" dialog: changes the password of the logged-in admin (POST /api/auth/password).
+ * Opened from the top bar next to "Déconnexion". Nothing is shown when the session is gone.
+ */
+export function openPasswordDialog() {
+  if (!state.user) return;
+  const lang = readLang();
+  const t = MESSAGES[lang].auth;
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
+  const host = document.createElement("div");
+  host.className = "password-modal";
+  host.dir = dir;
+  host.lang = lang;
+  host.innerHTML = `
+    <div class="password-backdrop" data-close></div>
+    <form class="auth-card password-card" novalidate>
+      <p class="auth-card-title"><span class="auth-dot"></span>${t.passwordTitle}</p>
+      <p class="auth-card-lead">${t.passwordLead}</p>
+
+      <label class="auth-field">
+        <span class="auth-label">${t.currentPassword}</span>
+        <input class="auth-input" name="current" type="password" autocomplete="current-password" dir="ltr" />
+      </label>
+      <label class="auth-field">
+        <span class="auth-label">${t.newPassword}</span>
+        <input class="auth-input" name="next" type="password" autocomplete="new-password" dir="ltr" />
+      </label>
+      <label class="auth-field">
+        <span class="auth-label">${t.confirmPassword}</span>
+        <input class="auth-input" name="confirm" type="password" autocomplete="new-password" dir="ltr" />
+      </label>
+
+      <p class="auth-error" role="alert" hidden></p>
+      <p class="auth-ok" role="status" hidden></p>
+
+      <div class="password-actions">
+        <button type="button" class="password-cancel" data-close>${t.cancel}</button>
+        <button type="submit" class="auth-submit password-submit">${t.passwordSubmit}</button>
+      </div>
+    </form>
+  `;
+  document.body.appendChild(host);
+
+  const form = host.querySelector(".password-card");
+  const currentInput = form.querySelector('input[name="current"]');
+  const nextInput = form.querySelector('input[name="next"]');
+  const confirmInput = form.querySelector('input[name="confirm"]');
+  const errorEl = form.querySelector(".auth-error");
+  const okEl = form.querySelector(".auth-ok");
+  const submit = form.querySelector(".password-submit");
+
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    host.remove();
+  };
+  const onKey = (event) => {
+    if (event.key === "Escape") close();
+  };
+  for (const el of host.querySelectorAll("[data-close]")) el.addEventListener("click", close);
+  document.addEventListener("keydown", onKey);
+
+  const showError = (message) => {
+    errorEl.textContent = message;
+    errorEl.hidden = !message;
+    okEl.hidden = true;
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const currentPassword = currentInput.value;
+    const newPassword = nextInput.value;
+    if (!currentPassword || !newPassword) {
+      showError(t.errors.missing_credentials);
+      return;
+    }
+    if (newPassword.length < 8) {
+      showError(t.errors.password_too_short);
+      return;
+    }
+    if (newPassword !== confirmInput.value) {
+      showError(t.errors.password_mismatch);
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = t.passwordSubmitting;
+    showError("");
+    try {
+      const response = await fetch(`${AUTH_BASE}/password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.success) {
+        okEl.textContent = t.passwordSaved;
+        okEl.hidden = false;
+        currentInput.value = "";
+        nextInput.value = "";
+        confirmInput.value = "";
+        submit.textContent = t.passwordSubmit;
+        window.setTimeout(close, 1400);
+        return;
+      }
+      showError(t.errors[data?.error] || t.errors.generic);
+    } catch {
+      showError(t.errors.network);
+    }
+    submit.disabled = false;
+    submit.textContent = t.passwordSubmit;
+  });
+
+  window.setTimeout(() => currentInput.focus(), 60);
+}
