@@ -220,9 +220,13 @@ const server = http.createServer((req, res) => {
     const asked = new URL(req.url || "/", "http://localhost").searchParams.get("to") || "";
     // Only in-app paths (a single leading slash), never an external URL
     const location = asked.startsWith("/") && !asked.startsWith("//") ? asked : "/";
+    const isHttps = String(req.headers?.["x-forwarded-proto"] || "").includes("https");
+    const cookieAttrs = isHttps
+      ? `Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=None; Secure`
+      : `Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
     res.writeHead(302, {
       Location: location,
-      "Set-Cookie": `${COOKIE}=${target}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`,
+      "Set-Cookie": `${COOKIE}=${target}; ${cookieAttrs}`,
       "Cache-Control": "no-store",
     });
     res.end();

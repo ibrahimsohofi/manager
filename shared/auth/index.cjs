@@ -203,15 +203,18 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
   };
 
   const cookieHeader = (req, token, maxAge = SESSION_TTL_SECONDS) => {
+    const isHttps =
+      Boolean(req.secure) || String(req.headers?.["x-forwarded-proto"] || "").includes("https");
     const bits = [
       `${COOKIE_NAME}=${token}`,
       "Path=/",
       "HttpOnly",
-      "SameSite=Lax",
+      // HTTPS requests (e.g. embedded preview iframe or HTTPS scanner) use SameSite=None; Secure
+      // so the session cookie is kept across iframe reloads; plain HTTP LAN keeps SameSite=Lax.
+      isHttps ? "SameSite=None" : "SameSite=Lax",
       `Max-Age=${maxAge}`,
     ];
-    // The phone scanner serves HTTPS on the same host: keep the cookie secure there.
-    if (req.secure || String(req.headers?.["x-forwarded-proto"] || "").includes("https")) {
+    if (isHttps) {
       bits.push("Secure");
     }
     return bits.join("; ");
@@ -383,14 +386,18 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
   };
 
   /**
-   * POST /api/auth/credentials { currentPassword, username?, newPassword? }
-   * Changes the login name (username) and/or the password of the logged-in account. The session is
-   * re-signed with the new username so `/api/auth/me` keeps answering without a re-login.
+   * POST /api/auth/credentials { currentPassword, currentUsername?, username?, newPassword? }
+   * Changes the login name (username) and/or the password of the admin account. Works either with
+   * an active session cookie OR directly from the login screen by providing `currentUsername` +
+   * `currentPassword`. Re-signs the session cookie so the user is signed in immediately.
    */
   const changeCredentials = async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const session = getSession(req);
-    if (!session) return res.status(401).json({ authenticated: false, error: "authentication_required" });
+    const currentUsername = String(req.body?.currentUsername ?? "").trim();
+    if (!session && !currentUsername) {
+      return res.status(401).json({ authenticated: false, error: "authentication_required" });
+    }
 
     const currentPassword = String(req.body?.currentPassword ?? req.body?.current ?? "");
     if (!currentPassword) return res.status(400).json({ error: "missing_password" });
@@ -398,8 +405,12 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     const ip = clientIp(req);
     if (tooManyAttempts(ip)) return res.status(429).json({ error: "too_many_attempts" });
 
-    const wantsUsername = req.body?.username !== undefined && req.body?.username !== null;
-    const requestedUsername = wantsUsername ? String(req.body.username).trim() : "";
+    const rawUsername = req.body?.username;
+    const wantsUsername =
+      rawUsername !== undefined &&
+      rawUsername !== null &&
+      (session ? true : String(rawUsername).trim() !== "");
+    const requestedUsername = wantsUsername ? String(rawUsername).trim() : "";
     const rawNewPassword = String(req.body?.newPassword ?? req.body?.next ?? "");
     const newPassword = rawNewPassword === "" ? null : rawNewPassword;
 
@@ -421,11 +432,27 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
     }
 
     try {
-      const [row] = await run(
-        `SELECT id, username, email, password_hash, first_name, last_name, role, is_active FROM ${table} WHERE id = ? LIMIT 1`,
-        [session.sub]
-      );
-      if (!row) return res.status(401).json({ authenticated: false, error: "authentication_required" });
+      const [row] = session
+        ? await run(
+            `SELECT id, username, email, password_hash, first_name, last_name, role, is_active FROM ${table} WHERE id = ? LIMIT 1`,
+            [session.sub]
+          )
+        : await run(
+            `SELECT id, username, email, password_hash, first_name, last_name, role, is_active FROM ${table} WHERE username = ? OR email = ? LIMIT 1`,
+            [currentUsername, currentUsername]
+          );
+      if (!row) {
+        if (!session) {
+          noteFailure(ip);
+          return res.status(401).json({ authenticated: false, error: "invalid_credentials" });
+        }
+        return res.status(401).json({ authenticated: false, error: "authentication_required" });
+      }
+      const active = row.is_active === undefined || Number(row.is_active) === 1;
+      if (!active) {
+        noteFailure(ip);
+        return res.status(403).json({ authenticated: false, error: "account_disabled" });
+      }
 
       const nextUsername = wantsUsername ? requestedUsername : row.username;
       if (nextUsername === row.username && newPassword === null) {
@@ -435,7 +462,7 @@ const createAuth = ({ query, usersTable = "bricojamal.users", secret, log = () =
       const ok = await verifyPassword(currentPassword, row.password_hash);
       if (!ok) {
         noteFailure(ip);
-        return res.status(401).json({ error: "invalid_current_password" });
+        return res.status(401).json({ error: session ? "invalid_current_password" : "invalid_credentials" });
       }
 
       if (nextUsername !== row.username) {

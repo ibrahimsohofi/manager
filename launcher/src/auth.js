@@ -80,7 +80,7 @@ export function mountAuthGate({ onAuthenticated }) {
     </div>
 
     <div class="auth-panel">
-      <form class="auth-card" novalidate>
+      <form class="auth-card" data-view="login" novalidate>
         <img class="auth-logo" src="/sohofibrico_icon.webp" alt="SOHOFI BRICO" width="64" height="64" />
         <p class="auth-card-title"><span class="auth-dot"></span>${t.title}</p>
 
@@ -101,6 +101,51 @@ export function mountAuthGate({ onAuthenticated }) {
         <button type="submit" class="auth-submit">
           <span class="auth-submit-label">${t.submit}</span>
         </button>
+
+        <button type="button" class="auth-switch-link" data-switch="credentials">${t.gateUpdateLink}</button>
+      </form>
+
+      <form class="auth-card auth-card-update" data-view="credentials" novalidate hidden>
+        <img class="auth-logo" src="/sohofibrico_icon.webp" alt="SOHOFI BRICO" width="56" height="56" />
+        <p class="auth-card-title"><span class="auth-dot"></span>${t.gateUpdateTitle}</p>
+        <p class="auth-card-lead">${t.gateUpdateLead}</p>
+
+        <label class="auth-field">
+          <span class="auth-label">${t.currentUsername}</span>
+          <input class="auth-input" name="currentUsername" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" placeholder="admin" />
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">${t.currentPassword}</span>
+          <span class="auth-pass">
+            <input class="auth-input" name="currentPassword" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••" />
+            <button type="button" class="auth-eye" data-eye-target="currentPassword" aria-label="${t.showPassword}" aria-pressed="false">${t.showPassword}</button>
+          </span>
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">${t.newUsernameOptional}</span>
+          <input class="auth-input" name="newUsername" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" placeholder="admin" />
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">${t.newPasswordOptional}</span>
+          <span class="auth-pass">
+            <input class="auth-input" name="newPassword" type="password" autocomplete="new-password" dir="ltr" placeholder="••••••••" />
+            <button type="button" class="auth-eye" data-eye-target="newPassword" aria-label="${t.showPassword}" aria-pressed="false">${t.showPassword}</button>
+          </span>
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">${t.confirmPasswordOptional}</span>
+          <input class="auth-input" name="confirmPassword" type="password" autocomplete="new-password" dir="ltr" placeholder="••••••••" />
+        </label>
+        <p class="password-hint">${t.gateUpdateHint}</p>
+
+        <p class="auth-error" role="alert" hidden></p>
+        <p class="auth-ok" role="status" hidden></p>
+
+        <button type="submit" class="auth-submit">
+          <span class="auth-submit-label">${t.gateUpdateSubmit}</span>
+        </button>
+
+        <button type="button" class="auth-switch-link" data-switch="login">${t.gateBackToLogin}</button>
       </form>
     </div>
   `;
@@ -108,17 +153,55 @@ export function mountAuthGate({ onAuthenticated }) {
   document.body.appendChild(host);
   document.body.classList.add("auth-locked");
 
-  const form = host.querySelector(".auth-card");
-  const usernameInput = form.querySelector('input[name="username"]');
-  const passwordInput = form.querySelector('input[name="password"]');
-  const errorEl = form.querySelector(".auth-error");
-  const submit = form.querySelector(".auth-submit");
-  const submitLabel = form.querySelector(".auth-submit-label");
-  const eye = form.querySelector("[data-eye]");
+  const loginForm = host.querySelector('form[data-view="login"]');
+  const updateForm = host.querySelector('form[data-view="credentials"]');
+  const usernameInput = loginForm.querySelector('input[name="username"]');
+  const passwordInput = loginForm.querySelector('input[name="password"]');
+  const errorEl = loginForm.querySelector(".auth-error");
+  const submit = loginForm.querySelector(".auth-submit");
+  const submitLabel = loginForm.querySelector(".auth-submit-label");
+  const eye = loginForm.querySelector("[data-eye]");
+
+  const curUserInput = updateForm.querySelector('input[name="currentUsername"]');
+  const curPassInput = updateForm.querySelector('input[name="currentPassword"]');
+  const newUserInput = updateForm.querySelector('input[name="newUsername"]');
+  const newPassInput = updateForm.querySelector('input[name="newPassword"]');
+  const confirmPassInput = updateForm.querySelector('input[name="confirmPassword"]');
+  const updErrorEl = updateForm.querySelector(".auth-error");
+  const updOkEl = updateForm.querySelector(".auth-ok");
+  const updSubmit = updateForm.querySelector(".auth-submit");
+  const updSubmitLabel = updateForm.querySelector(".auth-submit-label");
+
+  const setView = (view) => {
+    const isUpdate = view === "credentials";
+    loginForm.hidden = isUpdate;
+    updateForm.hidden = !isUpdate;
+    if (isUpdate) {
+      if (!curUserInput.value && usernameInput.value.trim()) {
+        curUserInput.value = usernameInput.value.trim();
+      }
+      updErrorEl.hidden = true;
+      updOkEl.hidden = true;
+      window.setTimeout(() => curUserInput.focus(), 40);
+    } else {
+      errorEl.hidden = true;
+      window.setTimeout(() => usernameInput.focus(), 40);
+    }
+  };
+
+  for (const btn of host.querySelectorAll("[data-switch]")) {
+    btn.addEventListener("click", () => setView(btn.dataset.switch));
+  }
 
   const showError = (message) => {
     errorEl.textContent = message;
     errorEl.hidden = !message;
+  };
+
+  const showUpdateError = (message) => {
+    updErrorEl.textContent = message;
+    updErrorEl.hidden = !message;
+    updOkEl.hidden = true;
   };
 
   eye.addEventListener("click", () => {
@@ -128,7 +211,18 @@ export function mountAuthGate({ onAuthenticated }) {
     eye.setAttribute("aria-pressed", String(!shown));
   });
 
-  form.addEventListener("submit", async (event) => {
+  for (const toggleBtn of updateForm.querySelectorAll("[data-eye-target]")) {
+    toggleBtn.addEventListener("click", () => {
+      const input = updateForm.querySelector(`input[name="${toggleBtn.dataset.eyeTarget}"]`);
+      if (!input) return;
+      const shown = input.type === "text";
+      input.type = shown ? "password" : "text";
+      toggleBtn.textContent = shown ? t.showPassword : t.hidePassword;
+      toggleBtn.setAttribute("aria-pressed", String(!shown));
+    });
+  }
+
+  loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
     const username = usernameInput.value.trim();
@@ -164,7 +258,85 @@ export function mountAuthGate({ onAuthenticated }) {
     submitLabel.textContent = t.submit;
   });
 
-  window.setTimeout(() => usernameInput.focus(), 60);
+  updateForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (updSubmit.disabled) return;
+    const currentUsername = curUserInput.value.trim();
+    const currentPassword = curPassInput.value;
+    const newUsername = newUserInput.value.trim();
+    const newPassword = newPassInput.value;
+    if (!currentUsername || !currentPassword) {
+      showUpdateError(t.errors.missing_credentials);
+      return;
+    }
+    if (newUsername) {
+      if (newUsername.length < 3) {
+        showUpdateError(t.errors.username_too_short);
+        return;
+      }
+      if (!/^[A-Za-z0-9._@-]+$/.test(newUsername)) {
+        showUpdateError(t.errors.invalid_username);
+        return;
+      }
+    }
+    if (newPassword) {
+      if (newPassword.length < 8) {
+        showUpdateError(t.errors.password_too_short);
+        return;
+      }
+      if (newPassword === currentPassword) {
+        showUpdateError(t.errors.password_unchanged);
+        return;
+      }
+      if (newPassword !== confirmPassInput.value) {
+        showUpdateError(t.errors.password_mismatch);
+        return;
+      }
+    }
+    if ((!newUsername || newUsername === currentUsername) && !newPassword) {
+      showUpdateError(t.errors.nothing_changed);
+      return;
+    }
+    updSubmit.disabled = true;
+    updSubmit.classList.add("is-busy");
+    updSubmitLabel.textContent = t.accountSubmitting;
+    showUpdateError("");
+    try {
+      const response = await fetch(`${AUTH_BASE}/credentials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentUsername,
+          currentPassword,
+          username: newUsername || undefined,
+          newPassword: newPassword || undefined,
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.success && data?.user) {
+        updOkEl.textContent = t.accountSaved;
+        updOkEl.hidden = false;
+        state.user = data.user;
+        window.setTimeout(() => {
+          host.remove();
+          document.body.classList.remove("auth-locked");
+          onAuthenticated(data.user);
+        }, 700);
+        return;
+      }
+      showUpdateError(t.errors[data?.error] || t.errors.generic);
+    } catch {
+      showUpdateError(t.errors.network);
+    }
+    updSubmit.disabled = false;
+    updSubmit.classList.remove("is-busy");
+    updSubmitLabel.textContent = t.gateUpdateSubmit;
+  });
+
+  const wantsCredentials =
+    window.location.hash === "#credentials" ||
+    new URLSearchParams(window.location.search).get("mode") === "credentials";
+  setView(wantsCredentials ? "credentials" : "login");
 }
 
 /**

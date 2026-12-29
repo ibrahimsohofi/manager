@@ -2637,6 +2637,35 @@ body.auth-locked {
   opacity: 0.7;
 }
 
+.auth-switch-link {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-align: center;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+
+.auth-switch-link:hover {
+  background: rgba(11, 34, 64, 0.06);
+  color: var(--navy);
+}
+
+.auth-card-update {
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+}
+
 /* Small "signed in as … / Déconnexion" block in the top bar */
 .signout {
   display: flex;
