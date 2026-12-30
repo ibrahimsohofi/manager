@@ -1,5 +1,5 @@
 import { APPS, PREVIEW_GATEWAY, quickLinkUrl } from "./apps.js";
-import { currentUser, fetchSession, logout, mountAuthGate, openAccountDialog, openPasswordDialog } from "./auth.js";
+import { currentUser, fetchSession, logout, mountAuthGate, openAccountDialog, openPasswordDialog, primeSession } from "./auth.js";
 import { buildHelp, fillHelp, renderHelpStatus, toggleHelp } from "./help.js";
 import { MESSAGES } from "./i18n.js";
 import { APP_ICONS, ARROW_ICON, QUICK_ICONS } from "./icons.js";
@@ -392,10 +392,21 @@ function mountSignOut() {
 }
 
 // Admin gate first: without a valid session the tags are never built (nothing to click through).
-fetchSession().then((user) => {
-  if (user) {
-    startLauncher();
-    return;
-  }
-  mountAuthGate({ onAuthenticated: () => startLauncher() });
-});
+// A cached session (primeSession) opens the launcher straight away — the login screen must not
+// flash for an already authenticated admin — and the cookie is re-validated right after.
+const cached = primeSession();
+if (cached) {
+  startLauncher();
+  fetchSession().then((user) => {
+    // Cookie refused / expired: the hint was cleared by fetchSession, reload on the login screen.
+    if (!user) window.location.reload();
+  });
+} else {
+  fetchSession().then((user) => {
+    if (user) {
+      startLauncher();
+      return;
+    }
+    mountAuthGate({ onAuthenticated: () => startLauncher() });
+  });
+}

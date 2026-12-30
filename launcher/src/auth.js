@@ -11,7 +11,47 @@ import { MESSAGES } from "./i18n.js";
 const AUTH_BASE = "/api/auth";
 const LANG_KEY = "launcher.lang";
 
+// Client-side session hint. The HttpOnly `sohofi_session` cookie stays the only proof of the
+// session (JS can never read it); this cache only lets the launcher open straight away for an
+// authenticated admin instead of flashing the login screen. It is re-validated in the background
+// with GET /api/auth/me and cleared on logout or when the API rejects the session.
+const SESSION_HINT_KEY = "sohofi.session.v1";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 const state = { user: null };
+
+/** Cached admin session, or null when absent / expired. Never a proof: only a UI shortcut. */
+export function readSessionHint() {
+  try {
+    const raw = localStorage.getItem(SESSION_HINT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.user || typeof parsed.exp !== "number" || parsed.exp <= Date.now()) {
+      localStorage.removeItem(SESSION_HINT_KEY);
+      return null;
+    }
+    return { user: parsed.user, exp: parsed.exp };
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionHint(user) {
+  try {
+    if (!user) localStorage.removeItem(SESSION_HINT_KEY);
+    else localStorage.setItem(SESSION_HINT_KEY, JSON.stringify({ user, exp: Date.now() + SESSION_TTL_MS }));
+  } catch {
+    // private mode / quota: the cookie alone still gates the launcher
+  }
+}
+
+/** Optimistic boot: reuse the cached admin right away so the login screen never flashes. */
+export function primeSession() {
+  const hint = readSessionHint();
+  if (!hint) return null;
+  state.user = hint.user;
+  return hint.user;
+}
 
 const readLang = () => {
   try {
@@ -28,12 +68,14 @@ export async function fetchSession() {
     const data = await response.json().catch(() => null);
     if (response.ok && data?.authenticated && data.user) {
       state.user = data.user;
+      writeSessionHint(data.user);
       return data.user;
     }
   } catch {
     // API not started yet: the login form will explain it
   }
   state.user = null;
+  writeSessionHint(null);
   return null;
 }
 
@@ -46,6 +88,7 @@ export async function logout() {
   } catch {
     // ignore: the launcher reloads straight into the login screen
   }
+  writeSessionHint(null);
   window.location.reload();
 }
 
@@ -244,6 +287,7 @@ export function mountAuthGate({ onAuthenticated }) {
       const data = await response.json().catch(() => null);
       if (response.ok && data?.user) {
         state.user = data.user;
+        writeSessionHint(data.user);
         host.remove();
         document.body.classList.remove("auth-locked");
         onAuthenticated(data.user);
@@ -585,6 +629,7 @@ export function openAccountDialog() {
       const data = await response.json().catch(() => null);
       if (response.ok && data?.success) {
         state.user = { ...state.user, ...(data.user || {}), username };
+        writeSessionHint(state.user);
         // The top bar shows the login name: refresh it without reloading the launcher.
         const label = document.querySelector(".signout-user");
         if (label) {

@@ -7,8 +7,40 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Lock, LogOut, ShieldCheck, User, UserRound } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
+import LogoLoader from "./LogoLoader";
 
 const AUTH_BASE = "/api/auth";
+
+// Client-side session hint. The HttpOnly `sohofi_session` cookie stays the only proof of the session
+// (JS can never read it); this cache only lets the app render straight away for an authenticated
+// admin instead of showing a loading / login screen on every switch between apps. It is re-validated
+// in the background with GET /api/auth/me and cleared on logout or when the API rejects the session.
+const SESSION_HINT_KEY = "sohofi.session.v1";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const readSessionHint = () => {
+  try {
+    const raw = localStorage.getItem(SESSION_HINT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.user || typeof parsed.exp !== "number" || parsed.exp <= Date.now()) {
+      localStorage.removeItem(SESSION_HINT_KEY);
+      return null;
+    }
+    return { user: parsed.user, exp: parsed.exp };
+  } catch {
+    return null;
+  }
+};
+
+const writeSessionHint = (user) => {
+  try {
+    if (!user) localStorage.removeItem(SESSION_HINT_KEY);
+    else localStorage.setItem(SESSION_HINT_KEY, JSON.stringify({ user, exp: Date.now() + SESSION_TTL_MS }));
+  } catch {
+    // private mode / quota: the cookie alone still gates the app
+  }
+};
 
 const COPY = {
   fr: {
@@ -320,20 +352,30 @@ const LoginForm = ({ app, onSuccess }) => {
 };
 
 export default function AuthGate({ app = "finance", children }) {
-  const [state, setState] = useState({ status: "checking", user: null });
+  // Optimistic start: a cached session renders the app immediately (no login flash on app switch);
+  // the cookie is re-checked in the background right after.
+  const [state, setState] = useState(() => {
+    const hint = readSessionHint();
+    return hint ? { status: "in", user: hint.user } : { status: "checking", user: null };
+  });
 
   const check = useCallback(async () => {
     try {
       const response = await fetch(`${AUTH_BASE}/me`, { cache: "no-store" });
       const data = await response.json().catch(() => null);
       if (response.ok && data?.authenticated) {
+        writeSessionHint(data.user);
         setState({ status: "in", user: data.user });
         return;
       }
+      writeSessionHint(null);
+      setState({ status: "out", user: null });
+      return;
     } catch {
-      // API down: the form below shows the network error
+      // API unreachable: keep an already-rendered session (the pages show their own API errors),
+      // otherwise the login form below explains the failure.
+      setState((prev) => (prev.status === "in" ? prev : { status: "out", user: null }));
     }
-    setState({ status: "out", user: null });
   }, []);
 
   useEffect(() => {
@@ -346,6 +388,7 @@ export default function AuthGate({ app = "finance", children }) {
     } catch {
       // HttpOnly cookie: the server clears it
     }
+    writeSessionHint(null);
     setState({ status: "out", user: null });
   }, []);
 
@@ -356,7 +399,10 @@ export default function AuthGate({ app = "finance", children }) {
           user: state.user,
           logout,
           // "Identifiant et mot de passe" dialog: keep the session name in sync after a rename
-          updateUser: (user) => setState((prev) => ({ ...prev, user })),
+          updateUser: (user) => {
+            writeSessionHint(user);
+            setState((prev) => ({ ...prev, user }));
+          },
         }}
       >
         {children}
@@ -367,27 +413,31 @@ export default function AuthGate({ app = "finance", children }) {
   const lang = authLang();
   const t = COPY[lang] || COPY.fr;
 
+  // Session check: branded loader only — never the login screen (it must not flash for an
+  // authenticated admin while /api/auth/me is on the wire).
+  if (state.status === "checking") {
+    return (
+      <div dir={t.dir} className="flex min-h-dvh items-center justify-center bg-[#061f3a] px-6">
+        <div className="w-full max-w-md">
+          <LogoLoader width={320} label={t.checking} onDark />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div dir={t.dir} className="min-h-dvh bg-[#061f3a]">
       <div className="mx-auto grid min-h-dvh w-full max-w-5xl content-center gap-0 lg:grid-cols-[1.1fr_minmax(0,25rem)] lg:gap-6 lg:px-10">
         <AuthCover app={app} lang={lang} compact className="lg:hidden" />
         <AuthCover app={app} lang={lang} className="hidden lg:flex" />
         <div className="p-4 sm:p-6 lg:p-0">
-          {state.status === "checking" ? (
-            <div className="w-full rounded-2xl border border-border bg-card p-8 text-foreground shadow-[0_30px_70px_-30px_rgba(3,20,42,0.8)]">
-              <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                {t.checking}
-              </div>
-              <div className="mt-6 space-y-3" aria-hidden="true">
-                <div className="h-10 animate-pulse rounded-lg bg-secondary" />
-                <div className="h-10 animate-pulse rounded-lg bg-secondary" />
-                <div className="h-11 animate-pulse rounded-lg bg-secondary" />
-              </div>
-            </div>
-          ) : (
-            <LoginForm app={app} onSuccess={(user) => setState({ status: "in", user })} />
-          )}
+          <LoginForm
+            app={app}
+            onSuccess={(user) => {
+              writeSessionHint(user);
+              setState({ status: "in", user });
+            }}
+          />
         </div>
       </div>
     </div>
