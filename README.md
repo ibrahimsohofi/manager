@@ -228,6 +228,8 @@ signed, `HttpOnly` cookie (`sohofi_session`) valid on every port of the host.
   dependency, used by the CommonJS products API and the two ESM APIs).
 - The APIs themselves (product, sales, finance routes) are not protected by the cookie: the gate
   is in the pages. Keep the APIs on the shop LAN, behind a reverse proxy if they are exposed.
+- Updates to this module (credentials from the login screen, no login flash, HTTPS iframe cookies)
+  are listed in [`NEW_FEATURES.md`](./NEW_FEATURES.md).
 
 ---
 
